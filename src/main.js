@@ -12,20 +12,22 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { LANGUAGES } from "./rose/data/languages";
 import { createLanguageTextAtlas } from "./rose/graphics/textAtlas";
 import { buildRoseGeometryBuffers, PART_PETAL } from "./rose/graphics/roseGeometry";
-import { createRoseMaterial } from "./rose/graphics/roseShaders";
+import { createRoseMaterial, applyThemeToMaterial } from "./rose/graphics/roseShaders";
+import { createAtmosphere } from "./rose/graphics/atmosphere";
+import { THEMES, THEME_ORDER } from "./rose/graphics/themes";
 import { evaluateTimeline, sampleCameraCurve } from "./rose/graphics/timeline";
 import { updateUI, buildLog } from "./ui.js";
 
 // ---------------------------------------------------------------- timeline
-// 0 → 20s    bud, stem, bloom, macro and orbit
-// 20 → 29.7  "read": the camera zooms onto real words on the petals, one language at a time
-// 29.7 → 35  pull back to the full rose, quote, hold
-// then (live page only) explore mode: orbit, zoom, search any language
+// 0 → 20s    awakening, roots, bloom, macro and orbit
+// 20 → 29.7  "read": camera zooms onto real phrases on the petals
+// 29.7 → 35  pull back to full rose portrait, quote reveal
+// then (live page only) explore mode: orbit, zoom, search any language, sparkle burst
 const SPOT_LANGS = ["Tamil", "Hindi", "Korean", "Arabic", "French"];
 const SPOT_START = 20.2;
 const SPOT_DUR = 1.9;
 const SPOT_END = SPOT_START + SPOT_LANGS.length * SPOT_DUR;
-const ROSE_END = 20.0; // rose animation is fully settled by here
+const ROSE_END = 20.0;
 const DURATION = 35.0;
 
 const QS = new URLSearchParams(location.search);
@@ -34,12 +36,15 @@ const FULL = !RENDER_MODE && !QS.has("reel");
 if (RENDER_MODE) document.body.classList.add("render");
 if (FULL) document.body.classList.add("full");
 
+const initialThemeParam = QS.get("theme");
+let currentThemeId = initialThemeParam && THEMES[initialThemeParam] ? initialThemeParam : "crimson";
+
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
-const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // ---------------------------------------------------------------- spotlight phrases
-function phraseTexture(lang) {
+function phraseTexture(lang, glowHex = "#ff4687") {
   const fs = 150;
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d");
@@ -47,7 +52,6 @@ function phraseTexture(lang) {
   const textW = Math.ceil(ctx.measureText(lang.phrase).width);
   const padX = 260, H = Math.round(fs * 3.0);
   c.width = textW + padX * 2; c.height = H;
-  // soft dark backing so the phrase reads over bright petals
   ctx.filter = "blur(46px)";
   ctx.fillStyle = "rgba(6, 1, 4, 0.9)";
   ctx.fillRect(padX * 0.55, H * 0.2, c.width - padX * 1.1, H * 0.6);
@@ -56,7 +60,7 @@ function phraseTexture(lang) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.direction = lang.rtl ? "rtl" : "ltr";
-  ctx.shadowColor = "rgba(255, 70, 135, 1)";
+  ctx.shadowColor = glowHex;
   ctx.shadowBlur = 34;
   ctx.fillStyle = "#fff";
   ctx.fillText(lang.phrase, c.width / 2, H * 0.53);
@@ -68,8 +72,7 @@ function phraseTexture(lang) {
   return { tex, aspect: c.width / H, textFrac: textW / c.width, textH: (fs * 1.25) / H };
 }
 
-// Builds a glowing phrase on a real word of `langIndex`, preferring petals near azimuth `wantAz` (rose-local).
-function makeSpot(metadata, roseGroup, langIndex, wantAz) {
+function makeSpot(metadata, roseGroup, langIndex, wantAz, glowHex) {
   const lang = LANGUAGES[langIndex];
   const pick = (strict) => {
     let best = null, bestScore = -Infinity;
@@ -92,16 +95,15 @@ function makeSpot(metadata, roseGroup, langIndex, wantAz) {
   normal.normalize();
   normal.y = 0.45;
   normal.normalize();
-  const { tex, aspect, textFrac, textH } = phraseTexture(lang);
-  // text spans 0.5 units wide, unless it is short and would get too tall
+  const { tex, aspect, textFrac, textH } = phraseTexture(lang, glowHex);
   let tw = 0.5;
   const th = (tw / textFrac / aspect) * textH;
   if (th > 0.15) tw *= 0.15 / th;
   const w = tw / textFrac, h = w / aspect;
-  const frame = tw / 0.43; // camera distance that fills ~70% of the width
+  const frame = tw / 0.43;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, color: new THREE.Color("#ffe3ec"), opacity: 0 }),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, color: new THREE.Color("#fff0eb"), opacity: 0 }),
   );
   mesh.position.copy(best).addScaledVector(normal, 0.05);
   mesh.lookAt(mesh.position.clone().add(normal));
@@ -118,22 +120,27 @@ async function init() {
   let [W, H] = size();
   const canvas = document.getElementById("gl");
 
+  const theme0 = THEMES[currentThemeId];
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#030305");
-  const camera = new THREE.PerspectiveCamera(42, W / H, 0.02, 80);
+  scene.background = new THREE.Color(theme0.bgHex);
+  const camera = new THREE.PerspectiveCamera(42, W / H, 0.02, 90);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: RENDER_MODE, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(W, H, false);
-  renderer.setClearColor(new THREE.Color("#030305"), 1);
+  renderer.setClearColor(new THREE.Color(theme0.bgHex), 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.96;
+  renderer.toneMappingExposure = 0.98;
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.24, 0.45, 0.62);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), theme0.bloomStrength, 0.48, 0.60);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
+
+  const atmosphere = createAtmosphere(theme0, pixelRatio);
+  scene.add(atmosphere.group);
 
   const roseGroup = new THREE.Group();
   scene.add(roseGroup);
@@ -159,7 +166,7 @@ async function init() {
     set("aTiming", buf.timing, 2);
     return g;
   };
-  const material = createRoseMaterial(atlas.texture);
+  const material = createRoseMaterial(atlas.texture, theme0);
   const baseMesh = new THREE.Mesh(mkGeom(data.base), material);
   const petalMesh = new THREE.Mesh(mkGeom(data.petals), material);
   baseMesh.frustumCulled = petalMesh.frustumCulled = false;
@@ -167,8 +174,43 @@ async function init() {
   petalMesh.renderOrder = 1;
   roseGroup.add(baseMesh, petalMesh);
 
+  // ---- live theme switcher
+  const themeBar = document.getElementById("themeBar");
+  function setTheme(id) {
+    const t = THEMES[id];
+    if (!t) return;
+    currentThemeId = id;
+    const root = document.documentElement.style;
+    root.setProperty("--bg", t.bgHex);
+    root.setProperty("--accent", t.accentHex);
+    root.setProperty("--accent-soft", t.accentSoftHex);
+    root.setProperty("--mint", t.mintHex);
+    scene.background.set(t.bgHex);
+    renderer.setClearColor(t.bgHex, 1);
+    bloomPass.strength = t.bloomStrength;
+    applyThemeToMaterial(material, t);
+    atmosphere.setTheme(t);
+    if (themeBar) {
+      for (const btn of themeBar.querySelectorAll(".theme-dot")) {
+        btn.classList.toggle("active", btn.dataset.theme === id);
+      }
+    }
+  }
+
+  if (themeBar) {
+    themeBar.innerHTML = THEME_ORDER.map((id) => {
+      const t = THEMES[id];
+      return `<button class="theme-dot ${id === currentThemeId ? "active" : ""}" data-theme="${id}" title="${t.label}" aria-label="${t.label}" style="background:${t.swatch}"></button>`;
+    }).join("");
+    themeBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-theme]");
+      if (btn) setTheme(btn.dataset.theme);
+    });
+  }
+  setTheme(currentThemeId);
+
   const spots = SPOT_LANGS.map((name, i) => {
-    const s = makeSpot(data.metadata, roseGroup, LANGUAGES.findIndex((l) => l.name === name), 0.9 + i * 1.25);
+    const s = makeSpot(data.metadata, roseGroup, LANGUAGES.findIndex((l) => l.name === name), 0.9 + i * 1.25, theme0.accentHex);
     s.start = SPOT_START + i * SPOT_DUR;
     return s;
   });
@@ -178,6 +220,16 @@ async function init() {
   const lookAt = new THREE.Vector3();
   const wp = new THREE.Vector3(), wn = new THREE.Vector3();
   let lastT = null;
+  let burstStrength = 0;
+
+  function triggerSparkleBurst(worldPoint) {
+    const origin = worldPoint ? worldPoint.clone() : new THREE.Vector3(0, 0.35, 0);
+    atmosphere.triggerBurst(origin);
+    roseGroup.worldToLocal(origin);
+    material.uniforms.uBurstOrigin.value.copy(origin);
+    burstStrength = 1.0;
+    material.uniforms.uBurst.value = 1.0;
+  }
 
   const setFov = (fov) => { if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } };
   const fovAt = (t) => 30 + 12 * smooth(6.0, 9.0, t) - 8 * smooth(SPOT_END, SPOT_END + 2.5, t) + (FULL ? 4 : 0);
@@ -192,14 +244,15 @@ async function init() {
     u.uMacroDim.value = snap.macroDim;
   }
 
-  // ---- the scripted reel (also used frame by frame for the MP4 export)
+  // ---- scripted reel (also used frame by frame for MP4/stills export)
   function renderAt(t) {
     const snap = evaluateTimeline(Math.min(t, ROSE_END));
     setUniforms(t, snap);
+    atmosphere.update(t, 1 / 30);
     roseGroup.rotation.y = roseRotAt(t);
     roseGroup.updateMatrixWorld(true);
 
-    let follow = 5.8; // damping rate
+    let follow = 5.8;
     let spotInfo = null;
     if (t < ROSE_END) {
       sampleCameraCurve(t, desiredPos, desiredTarget);
@@ -274,22 +327,26 @@ async function init() {
   controls.dampingFactor = 0.06;
   controls.minDistance = 0.35;
   controls.maxDistance = 16;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.65;
   controls.enabled = false;
 
-  let mode = "intro"; // intro | explore
+  let mode = "intro";
   let start = performance.now();
   let quoteFade = 1;
   const settledSnap = evaluateTimeline(ROSE_END);
-  let focus = null;        // spot currently focused in explore mode
+  let focus = null;
   let flying = false;
   const flyPos = new THREE.Vector3(), flyTarget = new THREE.Vector3();
   const searchCache = new Map();
 
   const ui = {
+    burst: document.getElementById("burst"),
     skip: document.getElementById("skip"),
     replay: document.getElementById("replay"),
     fs: document.getElementById("fs"),
     overview: document.getElementById("overview"),
+    orbit: document.getElementById("orbit"),
     explore: document.getElementById("explore"),
     q: document.getElementById("q"),
     results: document.getElementById("results"),
@@ -298,7 +355,6 @@ async function init() {
   function enterExplore() {
     if (mode === "explore") return;
     mode = "explore";
-    // settle the scene in its final state, but glide the camera there instead of jumping
     const p0 = camera.position.clone(), l0 = lookAt.clone();
     renderAt(DURATION);
     for (const s of spots) s.mesh.visible = false;
@@ -339,22 +395,50 @@ async function init() {
   function focusLanguage(langIndex) {
     if (mode !== "explore") enterExplore();
     if (focus) focus.mesh.visible = false;
-    // choose a word on the side of the rose currently facing the camera, for a short flight
     const local = roseGroup.worldToLocal(camera.position.clone());
     const wantAz = Math.atan2(local.z, local.x);
-    const key = `${langIndex}:${Math.round(wantAz * 2)}`;
+    const key = `${currentThemeId}:${langIndex}:${Math.round(wantAz * 2)}`;
     let s = searchCache.get(key);
-    if (!s) { s = makeSpot(data.metadata, roseGroup, langIndex, wantAz); searchCache.set(key, s); }
+    if (!s) { s = makeSpot(data.metadata, roseGroup, langIndex, wantAz, THEMES[currentThemeId].accentHex); searchCache.set(key, s); }
     focus = s;
     s.mesh.visible = true;
     s.mesh.material.opacity = 0;
     s.mesh.getWorldPosition(wp);
     wn.copy(s.normal).transformDirection(roseGroup.matrixWorld);
     flyTo(wp.clone().addScaledVector(wn, s.frame * 1.05).add(new THREE.Vector3(0, 0.04, 0)), wp.clone());
+    triggerSparkleBurst(wp);
     ui.results.innerHTML = "";
     ui.q.value = s.lang.name;
     ui.q.blur();
   }
+
+  // ---- click canvas to burst sparkles on rose
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const hitPlane = new THREE.Plane();
+  const hitPoint = new THREE.Vector3();
+  let downX = 0, downY = 0;
+
+  canvas.addEventListener("pointerdown", (e) => {
+    downX = e.clientX;
+    downY = e.clientY;
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    hitPlane.setFromNormalAndCoplanarPoint(camDir.negate(), new THREE.Vector3(0, 0.3, 0));
+    if (raycaster.ray.intersectPlane(hitPlane, hitPoint)) {
+      if (hitPoint.length() > 3.2) hitPoint.set(0, 0.35, 0);
+      triggerSparkleBurst(hitPoint);
+    } else {
+      triggerSparkleBurst(new THREE.Vector3(0, 0.35, 0));
+    }
+  });
 
   // ---- search
   let active = 0;
@@ -385,9 +469,14 @@ async function init() {
     if (b) { e.preventDefault(); focusLanguage(+b.dataset.i); }
   });
 
+  ui.burst.addEventListener("click", () => triggerSparkleBurst(new THREE.Vector3(0, 0.35, 0)));
   ui.skip.addEventListener("click", enterExplore);
   ui.replay.addEventListener("click", replay);
   ui.overview.addEventListener("click", overview);
+  ui.orbit.addEventListener("click", () => {
+    controls.autoRotate = !controls.autoRotate;
+    ui.orbit.classList.toggle("active", controls.autoRotate);
+  });
   ui.fs.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
   window.addEventListener("keydown", (e) => {
     if (e.target === ui.q) return;
@@ -406,14 +495,22 @@ async function init() {
   const loop = (now) => {
     const dt = Math.min(0.05, (now - prev) / 1000);
     prev = now;
+
+    if (burstStrength > 0) {
+      burstStrength = Math.max(0, burstStrength - dt * 1.15);
+      material.uniforms.uBurst.value = burstStrength;
+    }
+
     if (mode === "intro") {
       const t = (now - start) / 1000;
       if (t >= DURATION) enterExplore();
       else renderAt(t);
     }
     if (mode === "explore") {
-      const t = DURATION + (now - start) / 1000; // keeps the shader shimmer alive
+      const t = DURATION + (now - start) / 1000;
       setUniforms(t, settledSnap);
+      atmosphere.update(t, dt);
+
       if (flying) {
         const k = 1 - Math.exp(-dt * 3.2);
         camera.position.lerp(flyPos, k);
@@ -423,7 +520,12 @@ async function init() {
           flying = false;
           controls.enabled = true;
         }
-      } else controls.update();
+      } else {
+        const prevAuto = controls.autoRotate;
+        if (focus) controls.autoRotate = false;
+        controls.update();
+        controls.autoRotate = prevAuto;
+      }
 
       if (focus) focus.mesh.material.opacity = Math.min(1, focus.mesh.material.opacity + dt * 2.5);
       quoteFade = Math.max(0, quoteFade - dt * 0.8);

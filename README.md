@@ -1,110 +1,195 @@
-# 🌹 Rose of 117 Languages
+<div align="center">
 
-**22,186 ways to say "I love you". One rose. Pure code.**
+# 🌹 Eternal Rose — Love in 117 Languages
 
-🌐 **Live demo:** https://rohitn22595.github.io/rose-of-117-languages/
+**22,186 ways to say *"I love you"* — woven into a living 3D starlight rose with live color themes, floating embers, and a Romantic Glass Studio UI.**
 
-A 3D rose where every petal, leaf and stem is made of text: "I love you" written 22,186 times in 117 languages, from Tamil and Hindi to Korean, Arabic and French. The words fly in from every direction, pack into a glowing bud, grow a stem, and bloom. Then the camera dives into the petals to read individual languages up close.
+[![Open Live Rose](https://img.shields.io/badge/🌹_Open_Live_Rose-Here_Is_Your_Flower-ff3b7f?style=for-the-badge)](https://varunthej-8630.github.io/here-is-your-flower/)
+[![Reel View](https://img.shields.io/badge/📱_Mobile_%2F_9:16_Reel-View_Now-10b981?style=for-the-badge)](https://varunthej-8630.github.io/here-is-your-flower/?reel)
+[![Built with Three.js](https://img.shields.io/badge/Three.js-0.170-black?style=for-the-badge&logo=three.js)](https://threejs.org/)
+[![Custom GLSL](https://img.shields.io/badge/Shaders-Custom_GLSL-e63956?style=for-the-badge)](src/rose/graphics/roseShaders.ts)
+[![Themes](https://img.shields.io/badge/Live_Themes-4_Palettes-f5c878?style=for-the-badge)](src/rose/graphics/themes.ts)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-![Rose of 117 Languages](docs/preview.jpg)
+> *"Love has no language, yet every language knows how to express it."*
 
-> *Love has no language, yet every language knows how to express it.*
+<br />
+
+<img src="docs/phase-love.png" alt="Eternal Rose — Crimson and Gold Hero Portrait" width="420" />
+
+</div>
 
 ---
 
-## ✨ What it does
+## 💌 No Need to Clone — Just Share This Link With Your Loved Ones!
 
-| Phase | What you see |
-| --- | --- |
-| **bud** | Thousands of phrases stream in from space and pack into a hot-pink bud |
-| **stem** | A green stem, sepals and veined leaves grow word by word |
-| **bloom** | The petals unfurl from outer to inner, then the camera glides across the petal text |
-| **read** | The camera zooms onto real words on the petals: Tamil, Hindi, Korean, Arabic, French |
-| **love** | Pull back to the full rose, then the quote fades in |
-| **explore** | Your turn: orbit, zoom and search any language |
+Want to send this rose to someone special? **No coding, no cloning, and no setup needed.** Just copy and send this link:
 
-The page is laid out as a 9:16 reel (720×1280) with live counters, phase chips, a "now reading" language card and a terminal that logs every language as it lands.
+- **Full-Screen Interactive Rose (Desktop & Laptop):**
+  👉 **https://varunthej-8630.github.io/here-is-your-flower/**
+- **9:16 Mobile / Reel Studio Layout:**
+  👉 **https://varunthej-8630.github.io/here-is-your-flower/?reel**
+- **Direct Theme Links:**
+  - Crimson & Gold: `https://varunthej-8630.github.io/here-is-your-flower/?theme=crimson`
+  - Blush & Ruby: `https://varunthej-8630.github.io/here-is-your-flower/?theme=blush`
+  - Sapphire Galaxy: `https://varunthej-8630.github.io/here-is-your-flower/?theme=sapphire`
+  - Champagne Pearl: `https://varunthej-8630.github.io/here-is-your-flower/?theme=champagne`
 
-## 🧠 How it works
+*(Note for repo owner: enable **Settings → Pages → Source: GitHub Actions** once on GitHub and `.github/workflows/deploy.yml` will build & publish the link automatically on every push.)*
 
-- **Every visible element is an instanced text quad.** There's no rose model and no image. All 22,186 phrases are drawn in a few GPU draw calls.
-- A **4096×4096 glyph atlas** is generated on a canvas at startup, using Google Noto fonts so every script renders correctly.
-- **Custom GLSL shaders** morph each word from scattered → bud → bloom positions and orient it along the petal surface.
-- A **timeline** drives the camera path, the bloom progress and the UI, so it can be rendered frame by frame into a smooth video.
+They can watch the 35-second bloom, switch color themes live, click anywhere on the rose to trigger a golden sparkle burst, orbit around it, and search for their own native language to fly straight onto those words on the petals.
 
-## 🚀 Run it
+---
 
-You need [Node.js](https://nodejs.org) 18 or newer and an internet connection (for the fonts).
+## ✨ What Makes This Redesign Original
 
+Built as a complete **Romantic Glass Studio** redesign on top of the mathematical 22,186-word instanced rose core:
+
+1. **4 Live GPU Color Themes ([`themes.ts`](src/rose/graphics/themes.ts)):** Switch palettes instantaneously in the shader without rebuilding geometry:
+   - **Crimson & Gold** *(default)* — deep velvet crimson heart with warm champagne-gold petal rims
+   - **Blush & Ruby** — luminous ruby core fading into soft pastel rose tips
+   - **Sapphire Galaxy** — bioluminescent indigo-sapphire petals with violet starlight edges
+   - **Champagne Pearl** — warm rose-bronze core with ivory-gold pearl tips
+2. **3D Starfield, Floating Embers & Click-to-Burst Sparkles ([`atmosphere.ts`](src/rose/graphics/atmosphere.ts)):**
+   - **1,400** twinkling 3D stars slowly rotating in the background sky
+   - **260** warm bokeh embers drifting upward around the rose
+   - **220** interactive burst particles + a **GLSL petal shockwave ripple** whenever you click the rose or press **`✦ sparkle`**
+3. **Romantic Glass Studio UI ([`index.html`](index.html), [`style.css`](src/style.css), [`ui.js`](src/ui.js)):**
+   - Floating glassmorphic HUD with brand badge, live theme swatches, auto-orbit toggle, and multilingual search
+   - In `?reel` / `?render` mode, a sleek **Eternal Rose Studio** language ribbon streams phrases in native scripts (replacing the old developer terminal)
+
+---
+
+## 📸 Visual Journey: All 5 Acts in Screenshots
+
+Every frame below is rendered live in WebGL from **22,186 instanced text quads** (`52` petals, `5` sepals, `1` stem, and `2` serrated leaves):
+
+| I. `awakening` (0s – 3s) | II. `roots` (3s – 5.5s) | III. `bloom` (5.5s – 20s) |
+| :---: | :---: | :---: |
+| <img src="docs/phase-bud.png" alt="Awakening phase — 22,186 phrases gathering from space" width="260" /> | <img src="docs/phase-stem.png" alt="Roots phase — emerald stem and veined leaves growing" width="260" /> | <img src="docs/phase-bloom.png" alt="Bloom phase — 52 Fibonacci petals unfurling" width="260" /> |
+| Thousands of phrases swirl through floating embers and pack into a glowing rosebud. | The emerald stem, calyx, 5 sepals, and 2 serrated leaves grow word by word. | All 52 petals unfurl outer-to-inner along a Fibonacci spiral, followed by a macro pass. |
+
+| IV. `read` (20.2s – 29.7s) | V. `eternal` (29.7s – 35s) |
+| :---: | :---: |
+| <img src="docs/phase-read.png" alt="Read phase — Tamil close-up on petals" width="320" /> | <img src="docs/phase-love.png" alt="Eternal phase — full Crimson and Gold rose with quote" width="320" /> |
+| The camera dives onto real words on the petals (**Tamil, Hindi, Korean, Arabic, French**) with the **Now Reading** glass card. | Pulls back to the full rose portrait under the starfield as the quote fades in, then unlocks **Explore Mode**. |
+
+---
+
+## 🧰 Complete Tech Stack
+
+| Layer | Technology / Library | Role in This Project |
+| :--- | :--- | :--- |
+| **3D Rendering Engine** | **Three.js** (`^0.170.0`) | `WebGLRenderer`, `InstancedBufferGeometry`, `OrbitControls` (with auto-orbit), `CatmullRomCurve3`, `Raycaster` |
+| **Custom GPU Shaders** | **GLSL (Vertex + Fragment)** | Morphing (`scatter → bud → bloom`), quaternion SLERP, live theme blending, click shockwave ripple, un-mirrored backfaces, Fresnel rim glow |
+| **Atmospheric Particles** | **Custom `THREE.Points` Shaders** | `1,400` twinkling stars, `260` drifting bokeh embers, `220` click-to-burst sparkle particles |
+| **Post-Processing** | **Three.js EffectComposer** | `RenderPass` → `UnrealBloomPass` → `OutputPass` with `ACESFilmicToneMapping` |
+| **2D Glyph Atlas** | **HTML5 Canvas 2D API** | Measures and shelf-packs all 117 phrases (including RTL scripts) into a mipmapped **4096×4096** texture atlas |
+| **Typography** | **Google Noto Fonts + `@fontsource/space-grotesk`** | 20+ Noto script families + `Cormorant Garamond` + `JetBrains Mono` + `Space Grotesk` |
+| **Build & Tooling** | **Vite (`^6.0.0`) + TypeScript + CSS** | Instant HMR dev server and portable static production builds (`base: "./"`) |
+| **Video & Stills Exporter** | **Puppeteer Core (`^23.0.0`) + FFmpeg** | Deterministic frame-by-frame capture (`render.mjs`) into `1080×1920 @ 30fps` MP4 or PNG stills |
+
+---
+
+## 🧠 How It Works Under the Hood
+
+```mermaid
+flowchart LR
+    A["languages.ts\n117 'I love you' phrases"] --> B["textAtlas.ts\nLoad 20+ Noto Fonts\nPack 4096x4096 Atlas"]
+    B --> C["roseGeometry.ts\n22,186 Instanced Quads\n(52 Petals, 5 Sepals, Stem, 2 Leaves)"]
+    C --> D["roseShaders.ts\nGLSL Morph + SLERP\nLive Themes + Burst Wave"]
+    E["themes.ts + atmosphere.ts\n4 Palettes, 1,400 Stars,\n260 Embers, 220 Burst Sparks"] --> D
+    F["timeline.ts\n35s Camera & Morph Splines"] --> D
+    D --> G["main.js + ui.js\nEffectComposer, Bloom,\nGlass HUD & 117-Language Search"]
+```
+
+### Instance Breakdown (`src/rose/graphics/roseGeometry.ts`)
+- **52 Rose Petals (`19,200` instances):** Arranged with the Fibonacci golden angle (`137.50776°`), featuring spoon-cupping, rolled lip curls, rim ruffles, and a helical inner spiral.
+- **2 Arched Leaves (`1,100` instances):** `550` instances per leaf with serrated margins and highlighted midrib/veins.
+- **5 Calyx Sepals (`650` instances):** Radial sepals curling outward beneath the petals as the bud opens.
+- **Curved Stem (`1,236` instances):** Wrapped along a 5-point `CatmullRomCurve3`.
+- **Total:** **`22,186` instanced text quads** drawn in 2 main GPU draw calls (`baseMesh` and `petalMesh`).
+
+---
+
+## 🎮 Interactive Controls
+
+| Input / Control | Action |
+| :--- | :--- |
+| **Theme Swatches** (top-right) | Switch live between **Crimson & Gold**, **Blush & Ruby**, **Sapphire Galaxy**, and **Champagne Pearl** |
+| **Click Rose / `✦ sparkle`** | Trigger a 3D sparkle particle burst and shader ripple across the petals |
+| **Drag / Scroll** | Orbit around the 3D rose and zoom smoothly (`0.35` – `16`) |
+| **Search Bar** (or type anywhere) | Search any of the 117 languages by name or native phrase (`tamil`, `사랑해`, `je t'aime`) to fly straight to it |
+| **`⟳ orbit`** | Toggle gentle auto-rotation in Explore Mode |
+| **`Esc` / `overview`** | Fly smoothly back to the full rose portrait |
+| **`Space` / `replay`** | Replay the 35-second bloom animation |
+| **`F` / `⤢`** | Toggle fullscreen |
+
+---
+
+## 💻 Run, Build & Deploy Locally
+
+### Prerequisites
+- **[Node.js](https://nodejs.org/) 18+**
+- Internet access on first load (to load Google Noto fonts)
+- *(Optional, for MP4 video export)* **Google Chrome** or **Microsoft Edge** + **[FFmpeg](https://ffmpeg.org/)**
+
+### Commands
 ```bash
-git clone https://github.com/RohitN22595/rose-of-117-languages.git
-cd rose-of-117-languages
+# 1. Clone & install dependencies
+git clone https://github.com/varunthej-8630/here-is-your-flower.git
+cd here-is-your-flower
 npm install
+
+# 2. Run local dev server -> http://localhost:5173/ (or ?reel)
 npm run dev
+
+# 3. Build static production site -> dist/
+npm run build
+
+# 4. Export deterministic 1080x1920 MP4 reel or PNG stills
+npm run render
+npm run stills
 ```
 
-Open http://localhost:5173. The rose fills the whole window. Add `?reel` to the URL to see the 9:16 reel layout instead.
+### Deploy Live Link (GitHub Pages)
+1. Go to **Settings → Pages → Build and deployment → Source** in [`varunthej-8630/here-is-your-flower`](https://github.com/varunthej-8630/here-is-your-flower) and select **GitHub Actions**.
+2. Every push to `main` automatically runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and publishes the site to `https://varunthej-8630.github.io/here-is-your-flower/`.
 
-### 🎮 Explore it yourself
+---
 
-After the intro plays (or when you hit **skip intro**), the rose is yours to explore:
+## 🛠 Project Structure
 
-| Do this | To |
-| --- | --- |
-| **Drag** / **scroll** | rotate around the rose / zoom in and out |
-| Type in **search** (or just start typing) | find any of the 117 languages by name *or* by the phrase itself (`tamil`, `사랑해`, `je t'aime`) |
-| **Enter** / click a result | fly the camera to a real word of that language on the petals |
-| **Esc** / **overview** | fly back out to the whole rose |
-| **Space** / **replay** | play the intro again |
-| **F** / **fullscreen** | toggle fullscreen |
-
-## 🎬 Export the reel as MP4
-
-Rendering uses headless Chrome plus [ffmpeg](https://ffmpeg.org) (both must be installed):
-
-```bash
-npm run render         # → out/rose-117-languages.mp4  (1080×1920, 30 fps)
-npm run stills         # → out/still_<t>.png  quick preview frames
-```
-
-Each frame is rendered at an exact timestamp, so the video is smooth even on a slow machine.
-
-## 🛠 Make it yours
-
-| Want to change… | Edit |
-| --- | --- |
-| Which languages get the close-up zoom | `SPOT_LANGS` in `src/main.js` |
-| Timing of the zoom-ins / total length | `SPOT_START`, `SPOT_DUR`, `DURATION` in `src/main.js` |
-| Caption, chips, layout | `index.html`, `src/style.css` |
-| Terminal log lines | `buildLog()` in `src/ui.js` |
-| Phrases and fonts | `src/rose/data/languages.ts` |
-| Rose shape, colours, bloom timing | `src/rose/graphics/` |
-
-## 📁 Project structure
-
-```
-index.html            reel layout
-src/main.js           scene, camera, language zoom-ins, explore mode + search, render hooks
-src/ui.js             counters, phase chips, language card, terminal log
-src/style.css         styling
-src/rose/             rose geometry, shaders, glyph atlas, timeline, language data
-render.mjs            frame-by-frame MP4 / PNG exporter
+```text
+rose-of-117-languages/
+├── index.html                        # Romantic Glass Studio layout & Google Noto font imports
+├── vite.config.js                    # Vite config (base: "./")
+├── render.mjs                        # Puppeteer + FFmpeg deterministic frame-by-frame exporter
+├── docs/                             # Phase screenshots embedded in this README
+├── .github/workflows/deploy.yml      # GitHub Pages auto-deploy workflow
+└── src/
+    ├── main.js                       # Three.js scene, themes, click-to-burst, Explore Mode & search
+    ├── ui.js                         # Live counters, phase chips, act label & language ribbon
+    ├── style.css                     # Glassmorphic theme-aware styling
+    └── rose/
+        ├── data/languages.ts         # 117 languages, phrases, font mappings, and RTL flags
+        └── graphics/
+            ├── themes.ts             # 4 live color palettes (Crimson, Blush, Sapphire, Champagne)
+            ├── atmosphere.ts         # 1,400 stars, 260 embers & 220 click-burst particles
+            ├── textAtlas.ts          # 4096x4096 Canvas 2D multi-script glyph atlas
+            ├── roseGeometry.ts       # Procedural 22,186-quad rose geometry
+            ├── roseShaders.ts        # Custom GLSL morph, theme, ripple & anti-mirror shaders
+            └── timeline.ts           # 35s camera spline & morph timing curves
 ```
 
 ---
 
-## 👋 About us
+## 🙏 Credits, Contributions & License
 
-**CodeSmash** is a creative-coding project by **Rohit**: turning code into things you want to watch, share and rebuild yourself. We make visual experiments with Three.js, shaders and the web, then open-source them so anyone can learn from them and remix them.
+This project builds upon and credits the original open-source creators:
 
-If you make something with this, tag us on Instagram [@codesmash.rohit](https://www.instagram.com/codesmash.rohit/). We'd love to see it.
+- **Original Project & Concept — [Rohit · CodeSmash](https://github.com/RohitN22595):** Created [`RohitN22595/rose-of-117-languages`](https://github.com/RohitN22595/rose-of-117-languages) — the interactive 3D word-rose showcase, spotlight phrase zooms, explore search, and deterministic Puppeteer/FFmpeg exporter ([`LICENSE`](LICENSE)).
+- **Core Procedural Rose & Language Data — Rishi Sharma:** Created the MIT-licensed `src/rose/` procedural Fibonacci petal geometry, 117-language dataset, and base shaders ([`src/rose/LICENSE`](src/rose/LICENSE)).
+- **Romantic Glass Studio Redesign — [Varun Thej (`varunthej-8630`)](https://github.com/varunthej-8630/here-is-your-flower):** Redesigned the full UI/UX into a Romantic Glass Studio (removing the coder terminal), added 4 live GPU color themes (`Crimson & Gold`, `Blush & Ruby`, `Sapphire Galaxy`, `Champagne Pearl`), a `1,400`-star 3D starfield, `260` drifting bokeh embers, `220` click-to-burst sparkle particles with a GLSL shockwave ripple, auto-orbit controls, and updated documentation.
 
-- Instagram: [@codesmash.rohit](https://www.instagram.com/codesmash.rohit/)
-- Website: [codesmash.in](https://codesmash.in)
-- GitHub: [@RohitN22595](https://github.com/RohitN22595)
-
-Made with ❤️ by **Rohit · CodeSmash**
-
-## 📄 License
-
-[MIT](LICENSE): free to use, copy, modify and share, including commercially. Just keep the license notice.
+Licensed under the [MIT License](LICENSE) (original copyright notices preserved in [`LICENSE`](LICENSE) and [`src/rose/LICENSE`](src/rose/LICENSE)).

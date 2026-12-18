@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { RoseTheme } from './themes';
 
 export const ROSE_VERTEX_SHADER = /* glsl */ `
   attribute vec4 aUvRect;
@@ -15,6 +16,8 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
   uniform float uGatherProgress;
   uniform float uStemProgress;
   uniform float uBloomProgress;
+  uniform float uBurst;
+  uniform vec3 uBurstOrigin;
 
   varying vec2 vUv;
   varying vec2 vUvFlip;
@@ -26,6 +29,8 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
   varying float vLayerIndex;
   varying float vPartType;
   varying float vGatherFactor;
+  varying float vSeed;
+  varying float vBurstWave;
 
   float quintic(float t) {
     t = clamp(t, 0.0, 1.0);
@@ -75,6 +80,7 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
     vBudColor = aBudColor;
     vLayerIndex = aLayerIndex;
     vPartType = aPartType;
+    vSeed = aSeed;
 
     bool isPetal = aPartType < 0.5;
     bool isSepal = abs(aPartType - 1.0) < 0.2;
@@ -85,7 +91,6 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
 
     if (isPetal) {
       gatherT = quintic((uGatherProgress - aGatherDelay * 0.72) / 0.28);
-      // Cohesive petal-by-petal cascade: each petal moves as one living unit over a crisp 0.22 window
       bloomT = quintic((uBloomProgress - aBloomDelay) / 0.22);
     } else if (isSepal) {
       gatherT = quintic((uStemProgress - (aGatherDelay - 0.45) * 0.85) / 0.45);
@@ -142,9 +147,20 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
       }
     }
 
-    // Gentle foreground scale boost during cosmic gather (restrained so center never blobs)
+    // Click-to-burst radial shockwave ripple across petals
+    float burstWave = 0.0;
+    if (uBurst > 0.001) {
+      float distToBurst = distance(pos, uBurstOrigin);
+      float ringRadius = (1.0 - uBurst) * 4.6;
+      float ring = exp(-pow((distToBurst - ringRadius) * 2.2, 2.0));
+      burstWave = ring * uBurst;
+      vec3 pushDir = normalize(pos - uBurstOrigin + vec3(0.0, 0.12, 0.0));
+      pos += pushDir * burstWave * (isPetal ? 0.18 : 0.06);
+    }
+    vBurstWave = burstWave;
+
     float scatterScaleBoost = isPetal ? mix(1.45, 1.0, gatherT) : mix(0.65, 1.0, gatherT);
-    float qH = aQuadScale * scatterScaleBoost;
+    float qH = aQuadScale * scatterScaleBoost * (1.0 + burstWave * 0.22);
     float qW = qH * aAspect;
 
     vec3 localQuad = vec3(position.x * qW, position.y * qH, 0.0);
@@ -173,6 +189,13 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
   uniform float uMacroDim;
   uniform float uTime;
 
+  uniform vec3 uThemeCore;
+  uniform vec3 uThemeMid;
+  uniform vec3 uThemeTip;
+  uniform vec3 uThemeBud;
+  uniform vec3 uThemeFoliage;
+  uniform vec3 uThemeGlow;
+
   varying vec2 vUv;
   varying vec2 vUvFlip;
   varying vec3 vColor;
@@ -183,6 +206,8 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
   varying float vLayerIndex;
   varying float vPartType;
   varying float vGatherFactor;
+  varying float vSeed;
+  varying float vBurstWave;
 
   void main() {
     // Un-mirror backfaces so underside petals & stems always read left-to-right
@@ -198,15 +223,23 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
     vec3 baseCol = vColor;
 
     if (isPetal) {
-      float matureBlend = smoothstep(0.08, 0.72, uBloomProgress);
-      baseCol = mix(vBudColor, vColor, matureBlend);
+      // Preserve rich botanical light/shadow variation while applying live theme palette
+      float lum = clamp(dot(vColor, vec3(0.299, 0.587, 0.114)) * 1.45, 0.0, 1.0);
+      float layerT = smoothstep(0.0, 0.95, vLayerIndex);
+      vec3 themedMature = mix(uThemeCore, uThemeMid, smoothstep(0.05, 0.55, layerT * 0.65 + lum * 0.35));
+      themedMature = mix(themedMature, uThemeTip, smoothstep(0.55, 1.0, layerT * 0.58 + lum * 0.52));
 
-      // Preserve rich glowing crimson spiral heart -> luminous blush on outer petals
-      float coreDepth = mix(0.92, 1.06, smoothstep(0.0, 0.88, vLayerIndex));
+      vec3 themedBud = mix(uThemeBud * 0.72, uThemeTip * 0.95, lum * 0.8 + vSeed * 0.2);
+      float matureBlend = smoothstep(0.08, 0.72, uBloomProgress);
+      baseCol = mix(themedBud, themedMature, matureBlend);
+
+      float coreDepth = mix(0.92, 1.08, smoothstep(0.0, 0.88, vLayerIndex));
       baseCol *= coreDepth;
-      baseCol += vec3(0.16, 0.09, 0.12) * fresnel * (0.4 + 0.6 * vLayerIndex);
+      baseCol += uThemeGlow * fresnel * (0.22 + 0.34 * vLayerIndex);
     } else {
-      baseCol = baseCol * 1.38 + vec3(0.08, 0.24, 0.17) * fresnel;
+      float lumG = clamp(dot(vColor, vec3(0.299, 0.587, 0.114)) * 1.6, 0.0, 1.0);
+      baseCol = mix(uThemeFoliage * 0.62, uThemeFoliage * 1.38 + vec3(0.16, 0.24, 0.18), lumG);
+      baseCol += uThemeFoliage * fresnel * 0.38;
     }
 
     // Distance-based macro separation without blowing out foreground text
@@ -215,9 +248,9 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
     float depthFalloff = mix(1.0, smoothstep(7.0, 1.35, camDist) * 0.65 + 0.35, uMacroDim);
 
     float gatherGlow = (1.0 - vGatherFactor) * 0.18;
-    vec3 finalCol = baseCol * macroNearBoost * depthFalloff + baseCol * gatherGlow;
+    vec3 burstTint = uThemeGlow * vBurstWave * 0.95;
+    vec3 finalCol = baseCol * macroNearBoost * depthFalloff + baseCol * gatherGlow + burstTint;
 
-    // Soft anti-aliased stroke coverage while writing depth cleanly
     float strokeAlpha = smoothstep(0.22, 0.72, mask);
     float outAlpha = strokeAlpha * vAlpha * (isPetal ? 0.92 : 0.95);
     if (outAlpha < 0.02) discard;
@@ -226,7 +259,10 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-export function createRoseMaterial(atlasTexture: THREE.Texture): THREE.ShaderMaterial {
+export function createRoseMaterial(
+  atlasTexture: THREE.Texture,
+  initialTheme: RoseTheme
+): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uAtlas: { value: atlasTexture },
@@ -235,6 +271,14 @@ export function createRoseMaterial(atlasTexture: THREE.Texture): THREE.ShaderMat
       uStemProgress: { value: 0 },
       uBloomProgress: { value: 0 },
       uMacroDim: { value: 0 },
+      uBurst: { value: 0 },
+      uBurstOrigin: { value: new THREE.Vector3(0, 0.35, 0) },
+      uThemeCore: { value: initialTheme.core.clone() },
+      uThemeMid: { value: initialTheme.mid.clone() },
+      uThemeTip: { value: initialTheme.tip.clone() },
+      uThemeBud: { value: initialTheme.bud.clone() },
+      uThemeFoliage: { value: initialTheme.foliage.clone() },
+      uThemeGlow: { value: initialTheme.glow.clone() },
     },
     vertexShader: ROSE_VERTEX_SHADER,
     fragmentShader: ROSE_FRAGMENT_SHADER,
@@ -244,4 +288,17 @@ export function createRoseMaterial(atlasTexture: THREE.Texture): THREE.ShaderMat
     side: THREE.DoubleSide,
     blending: THREE.NormalBlending,
   });
+}
+
+export function applyThemeToMaterial(
+  material: THREE.ShaderMaterial,
+  theme: RoseTheme
+): void {
+  const u = material.uniforms;
+  u.uThemeCore.value.copy(theme.core);
+  u.uThemeMid.value.copy(theme.mid);
+  u.uThemeTip.value.copy(theme.tip);
+  u.uThemeBud.value.copy(theme.bud);
+  u.uThemeFoliage.value.copy(theme.foliage);
+  u.uThemeGlow.value.copy(theme.glow);
 }

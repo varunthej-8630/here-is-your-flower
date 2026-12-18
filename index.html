@@ -3,46 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rose of 117 Languages</title>
+  <title>Eternal Rose — Love in 117 Languages</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Arabic:wght@400;500&family=Noto+Sans+Armenian:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Sans+Ethiopic:wght@400;500&family=Noto+Sans+Georgian:wght@400;500&family=Noto+Sans+Gujarati:wght@400;500&family=Noto+Sans+Gurmukhi:wght@400;500&family=Noto+Sans+Hebrew:wght@400;500&family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Noto+Sans+Kannada:wght@400;500&family=Noto+Sans+Khmer:wght@400;500&family=Noto+Sans+Lao:wght@400;500&family=Noto+Sans+Malayalam:wght@400;500&family=Noto+Sans+Myanmar:wght@400;500&family=Noto+Sans+Oriya:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Sans+Sinhala:wght@400;500&family=Noto+Sans+TC:wght@400;500&family=Noto+Sans+Tamil:wght@400;500&family=Noto+Sans+Telugu:wght@400;500&family=Noto+Sans+Thai:wght@400;500&family=Noto+Sans:wght@400;500&family=Noto+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;500&family=Noto+Sans+Armenian:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Sans+Ethiopic:wght@400;500&family=Noto+Sans+Georgian:wght@400;500&family=Noto+Sans+Gujarati:wght@400;500&family=Noto+Sans+Gurmukhi:wght@400;500&family=Noto+Sans+Hebrew:wght@400;500&family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Noto+Sans+Kannada:wght@400;500&family=Noto+Sans+Khmer:wght@400;500&family=Noto+Sans+Lao:wght@400;500&family=Noto+Sans+Malayalam:wght@400;500&family=Noto+Sans+Myanmar:wght@400;500&family=Noto+Sans+Oriya:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Sans+Sinhala:wght@400;500&family=Noto+Sans+TC:wght@400;500&family=Noto+Sans+Tamil:wght@400;500&family=Noto+Sans+Telugu:wght@400;500&family=Noto+Sans+Thai:wght@400;500&family=Noto+Sans:wght@400;500&family=Noto+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="stage">
     <section class="viewport" id="viewport">
       <canvas id="gl"></canvas>
-      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="aurora" aria-hidden="true"></div>
 
-      <div class="chips" id="chips">
-        <span data-from="0">bud</span>
-        <span data-from="3.0">stem</span>
-        <span data-from="5.5">bloom</span>
-        <span data-from="20.0">read</span>
-        <span data-from="30.0">love</span>
+      <!-- Top-left brand + intro phase pills -->
+      <header class="hud-top-left">
+        <div class="brand-pill">
+          <span class="brand-glyph">✿</span>
+          <div class="brand-text">
+            <strong>Eternal Rose</strong>
+            <small>117 Languages · 22,186 Phrases</small>
+          </div>
+        </div>
+
+        <div class="chips" id="chips">
+          <span data-from="0">awakening</span>
+          <span data-from="3.0">roots</span>
+          <span data-from="5.5">bloom</span>
+          <span data-from="20.0">read</span>
+          <span data-from="30.0">eternal</span>
+        </div>
+      </header>
+
+      <!-- Top-right theme switcher + studio controls -->
+      <div class="hud-top-right" id="hudRight">
+        <div class="theme-bar" id="themeBar" role="group" aria-label="Rose color themes"></div>
+        <div class="controls" id="controls">
+          <button id="burst" title="Sparkle burst on the rose">✦ sparkle</button>
+          <button id="skip">skip intro ⏭</button>
+          <button id="overview">overview</button>
+          <button id="orbit" class="active" title="Toggle gentle auto-rotation">⟳ orbit</button>
+          <button id="replay">↺ replay</button>
+          <button id="fs" title="Fullscreen (F)">⤢</button>
+        </div>
       </div>
 
-      <div class="controls" id="controls">
-        <button id="skip">skip intro ⏭</button>
-        <button id="overview">overview</button>
-        <button id="replay">↺ replay</button>
-        <button id="fs" title="fullscreen (F)">⤢ fullscreen</button>
-      </div>
-
+      <!-- Explore mode language search -->
       <div class="explore" id="explore">
         <div class="search">
           <span class="ico">⌕</span>
           <input id="q" placeholder="search a language… tamil, 사랑해, french" autocomplete="off" spellcheck="false" />
           <div class="results" id="results"></div>
         </div>
-        <div class="hint">drag to rotate · scroll to zoom · esc = overview · space = replay</div>
+        <div class="hint">drag to orbit · scroll to zoom · click rose for sparkle burst · esc = overview</div>
       </div>
 
+      <!-- Bottom-left live woven counters -->
       <div class="stats">
         <div class="stat big"><span id="sent">0</span><small>phrases woven</small></div>
         <div class="stat"><span id="langs">0</span><small>languages</small></div>
       </div>
 
+      <!-- Bottom-right "Now Reading" glass card -->
       <div class="spot" id="spot">
         <div class="spot-k">now reading</div>
         <div class="spot-lang" id="spotLang"></div>
@@ -50,21 +70,23 @@
         <div class="spot-mean">= “i love you”</div>
       </div>
 
+      <!-- Poetic reveal quote -->
       <div class="quote" id="quote">Love has no language,<br />yet every language knows how to express it.</div>
 
+      <!-- Slim timeline progress -->
       <div class="track"><div class="fill" id="progress"></div></div>
       <div class="timer" id="timer">00:00</div>
     </section>
 
-    <div class="caption">22,186 ways to say <em>“i love you”</em><br /><span>one rose · 117 languages · pure code</span></div>
+    <!-- Reel / Render mode bottom studio glass card (hidden in full-screen) -->
+    <div class="caption">22,186 ways to say <em>“i love you”</em><br /><span>eternal rose · 117 languages · starlight edition</span></div>
 
-    <section class="term">
-      <div class="term-head">
-        <span class="tab">~/rose</span>
-        <span class="cmd">npm run bloom</span>
-        <span class="by">● running</span>
+    <section class="studio-card">
+      <div class="studio-head">
+        <span class="studio-title">✿ Eternal Rose Studio</span>
+        <span class="studio-act" id="actLabel">Act I · Awakening</span>
       </div>
-      <div class="log" id="log"></div>
+      <div class="ribbon" id="log"></div>
     </section>
   </div>
   <script type="module" src="/src/main.js"></script>

@@ -1,15 +1,15 @@
 {
-  "name": "rose-of-117-languages",
+  "name": "eternal-rose-117-languages",
   "private": true,
-  "version": "1.0.0",
-  "description": "A 3D rose made of 22,186 \"I love you\" phrases in 117 languages, by CodeSmash.",
+  "version": "2.0.0",
+  "description": "Eternal Rose: an interactive 3D Romantic Glass Studio weaving 22,186 \"I love you\" phrases across 117 languages with live themes, starfield, and particle bursts.",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
     "build": "vite build",
     "render": "node render.mjs",
-    "stills": "node render.mjs --stills 2,8,14,21,25,34"
+    "stills": "node render.mjs --stills 2,4.5,8.5,20.8,34"
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.0.0",

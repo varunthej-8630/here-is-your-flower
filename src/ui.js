@@ -2,58 +2,83 @@ import { LANGUAGES } from "./rose/data/languages";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const pad = (s, n) => (s.length >= n ? s.slice(0, n) : s + " ".repeat(n - s.length));
 
-// ---------- terminal script: [time, html] ----------
-let LOG = [];
+// ---------- Glass studio language ribbon script (no terminal) ----------
+let RIBBON = [];
 export function buildLog(spots, spotStart, spotDur, finalAt) {
   const L = [
-    [0.05, `<span class="d">▸</span> loading noto scripts ············· <span class="ok">ok</span>`],
-    [0.3, `<span class="d">▸</span> packing glyph atlas 4096² ········· <span class="ok">ok</span>`],
+    [0.05, `<div class="ribbon-row accent"><span class="lang">✦ Noto Typography</span><span class="phrase">20+ global scripts ready</span></div>`],
+    [0.3, `<div class="ribbon-row accent"><span class="lang">✦ 4096² Atlas</span><span class="phrase">117 phrases packed</span></div>`],
   ];
-  // stream every language as it lands in the bud
+
   const t0 = 0.55, t1 = 5.2;
   LANGUAGES.forEach((l, i) => {
     const t = t0 + ((t1 - t0) * i) / LANGUAGES.length;
-    L.push([t, `<span class="ok">+</span> ${esc(pad(l.name.toLowerCase(), 16))} <span class="n">${esc(l.phrase)}</span>`]);
+    L.push([
+      t,
+      `<div class="ribbon-row"><span class="lang">${esc(l.name)}</span><span class="phrase" dir="${l.rtl ? "rtl" : "ltr"}">${esc(l.phrase)}</span></div>`,
+    ]);
   });
-  L.push([3.0, `<span class="k">stem</span>  growing 1,236 words downward`]);
-  L.push([5.5, `<span class="k">bloom</span> unfurling 19,200 petal words`]);
-  L.push([8.0, `<span class="d">▸</span> petals open · outer → inner`]);
-  L.push([10.5, `<span class="d">▸</span> macro pass · depth focus on`]);
-  L.push([14.5, `<span class="d">▸</span> underside · sepals + calyx`]);
-  L.push([17.0, `<span class="d">▸</span> orbit · hero portrait`]);
+
+  L.push([3.0, `<div class="ribbon-row done"><span class="lang">✦ Roots & Leaves</span><span class="phrase">1,236 stem · 1,100 leaf · 650 sepal phrases</span></div>`]);
+  L.push([5.5, `<div class="ribbon-row accent"><span class="lang">✦ Unfurling</span><span class="phrase">19,200 Fibonacci spiral petal words</span></div>`]);
+
   spots.forEach((s, i) => {
-    L.push([spotStart + i * spotDur, `<span class="k">read</span>  ${esc(pad(s.name.toLowerCase(), 10))} → <span class="n">${esc(s.phrase)}</span>`]);
+    L.push([
+      spotStart + i * spotDur,
+      `<div class="ribbon-row accent"><span class="lang">Now Reading · ${esc(s.name)}</span><span class="phrase" dir="${s.rtl ? "rtl" : "ltr"}">${esc(s.phrase)}</span></div>`,
+    ]);
   });
-  L.push([finalAt, `<span class="ok">✓</span> 22,186 phrases · 117 languages · 1 rose`]);
-  L.push([finalAt + 0.9, `<span class="k">love</span>  no translation needed`]);
-  LOG = L.sort((a, b) => a[0] - b[0]);
+
+  L.push([finalAt, `<div class="ribbon-row done"><span class="lang">✓ Eternal Rose</span><span class="phrase">22,186 phrases · 117 languages · 1 rose</span></div>`]);
+  RIBBON = L.sort((a, b) => a[0] - b[0]);
 }
 
-const VISIBLE_LINES = 9;
-let lastLogKey = "";
+const ACT_LABELS = [
+  [0, "Act I · Awakening"],
+  [3.0, "Act II · Roots & Leaves"],
+  [5.5, "Act III · The Unfurling"],
+  [20.0, "Act IV · Spoken Across Worlds"],
+  [30.0, "Act V · Eternal Bloom"],
+];
+
+const VISIBLE_ROWS = 8;
+let lastKey = "";
 
 export function updateUI(t, snap, duration, extra) {
   $("sent").textContent = snap.sentenceCount.toLocaleString("en-US");
   $("langs").textContent = String(snap.languageCount);
 
-  // phase chips: reached = on, latest reached = now
+  // Phase chips
   const chips = [...document.querySelectorAll("#chips span")];
   let cur = -1;
-  chips.forEach((c, i) => { const on = t >= parseFloat(c.dataset.from); c.classList.toggle("on", on); if (on) cur = i; });
+  chips.forEach((c, i) => {
+    const on = t >= parseFloat(c.dataset.from);
+    c.classList.toggle("on", on);
+    if (on) cur = i;
+  });
   chips.forEach((c, i) => c.classList.toggle("now", i === cur));
 
   const s = Math.floor(Math.min(t, duration));
   $("timer").textContent = `00:${String(s).padStart(2, "0")}`;
   $("progress").style.width = `${Math.min(100, (t / duration) * 100)}%`;
 
-  // quote
+  // Act label in reel/render studio card
+  const actEl = $("actLabel");
+  if (actEl) {
+    let act = ACT_LABELS[0][1];
+    for (const [sec, label] of ACT_LABELS) {
+      if (t >= sec) act = label;
+    }
+    if (actEl.textContent !== act) actEl.textContent = act;
+  }
+
+  // Quote fade
   const q = extra.quote;
   $("quote").style.opacity = q.toFixed(3);
   $("quote").style.transform = `translateY(${(1 - q) * 10}px)`;
 
-  // language spotlight card
+  // Language spotlight card
   const spot = $("spot");
   if (extra.spot && extra.spot.alpha > 0.001) {
     if ($("spotLang").textContent !== extra.spot.name) {
@@ -64,17 +89,17 @@ export function updateUI(t, snap, duration, extra) {
     }
     spot.style.opacity = extra.spot.alpha.toFixed(3);
     spot.style.transform = `translateY(${(1 - extra.spot.alpha) * 12}px)`;
-  } else spot.style.opacity = "0";
+  } else {
+    spot.style.opacity = "0";
+  }
 
-  // terminal
+  // Glass studio language ribbon
   let n = 0;
-  while (n < LOG.length && LOG[n][0] <= t) n++;
-  const blink = Math.floor(t * 2) % 2 === 0;
-  const key = n + ":" + blink;
-  if (key !== lastLogKey) {
-    lastLogKey = key;
-    const lines = LOG.slice(Math.max(0, n - VISIBLE_LINES), n).map((l) => `<div>${l[1]}</div>`);
-    lines.push(`<div><span class="d">›</span>${blink ? '<span class="caret"></span>' : ""}</div>`);
-    $("log").innerHTML = lines.join("");
+  while (n < RIBBON.length && RIBBON[n][0] <= t) n++;
+  const key = String(n);
+  if (key !== lastKey) {
+    lastKey = key;
+    const rows = RIBBON.slice(Math.max(0, n - VISIBLE_ROWS), n).map((r) => r[1]);
+    $("log").innerHTML = rows.join("");
   }
 }
