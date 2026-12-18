@@ -1,9 +1,10 @@
 import { LANGUAGES } from "./rose/data/languages";
+import { getPronunciation } from "./rose/data/pronunciations";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// ---------- Glass studio language ribbon script (no terminal) ----------
+// ---------- Glass studio language ribbon script
 let RIBBON = [];
 export function buildLog(spots, spotStart, spotDur, finalAt) {
   const L = [
@@ -49,7 +50,6 @@ export function updateUI(t, snap, duration, extra) {
   $("sent").textContent = snap.sentenceCount.toLocaleString("en-US");
   $("langs").textContent = String(snap.languageCount);
 
-  // Phase chips
   const chips = [...document.querySelectorAll("#chips span")];
   let cur = -1;
   chips.forEach((c, i) => {
@@ -63,7 +63,6 @@ export function updateUI(t, snap, duration, extra) {
   $("timer").textContent = `00:${String(s).padStart(2, "0")}`;
   $("progress").style.width = `${Math.min(100, (t / duration) * 100)}%`;
 
-  // Act label in reel/render studio card
   const actEl = $("actLabel");
   if (actEl) {
     let act = ACT_LABELS[0][1];
@@ -73,12 +72,10 @@ export function updateUI(t, snap, duration, extra) {
     if (actEl.textContent !== act) actEl.textContent = act;
   }
 
-  // Quote fade
   const q = extra.quote;
   $("quote").style.opacity = q.toFixed(3);
   $("quote").style.transform = `translateY(${(1 - q) * 10}px)`;
 
-  // Language spotlight card
   const spot = $("spot");
   if (extra.spot && extra.spot.alpha > 0.001) {
     if ($("spotLang").textContent !== extra.spot.name) {
@@ -86,6 +83,7 @@ export function updateUI(t, snap, duration, extra) {
       $("spotNative").textContent = extra.spot.phrase;
       $("spotNative").style.fontFamily = extra.spot.fontFamily;
       $("spotNative").dir = extra.spot.rtl ? "rtl" : "ltr";
+      $("spotPron").textContent = getPronunciation(extra.spot.name) || "";
     }
     spot.style.opacity = extra.spot.alpha.toFixed(3);
     spot.style.transform = `translateY(${(1 - extra.spot.alpha) * 12}px)`;
@@ -93,7 +91,6 @@ export function updateUI(t, snap, duration, extra) {
     spot.style.opacity = "0";
   }
 
-  // Glass studio language ribbon
   let n = 0;
   while (n < RIBBON.length && RIBBON[n][0] <= t) n++;
   const key = String(n);

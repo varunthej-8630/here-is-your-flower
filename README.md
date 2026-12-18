@@ -29,11 +29,11 @@ Want to send this rose to someone special? **No coding, no cloning, and no setup
   👉 **https://varunthej-8630.github.io/here-is-your-flower/**
 - **9:16 Mobile / Reel Studio Layout:**
   👉 **https://varunthej-8630.github.io/here-is-your-flower/?reel**
-- **Direct Theme Links:**
-  - Crimson & Gold: `https://varunthej-8630.github.io/here-is-your-flower/?theme=crimson`
-  - Blush & Ruby: `https://varunthej-8630.github.io/here-is-your-flower/?theme=blush`
-  - Sapphire Galaxy: `https://varunthej-8630.github.io/here-is-your-flower/?theme=sapphire`
-  - Champagne Pearl: `https://varunthej-8630.github.io/here-is-your-flower/?theme=champagne`
+- **Direct Theme & Personalization URL Parameters:**
+  - Themes: `?theme=crimson`, `?theme=blush`, `?theme=sapphire`, or `?theme=champagne`
+  - Dedication & Note: `?to=Priya&from=Varun&msg=Forever+Yours`
+  - Featured Language: `?lang=Tamil` (or any of the 117 languages)
+  - Or click **`💌 personalize`** right inside the app to generate and copy your custom link in one click!
 
 *(Note for repo owner: enable **Settings → Pages → Source: GitHub Actions** once on GitHub and `.github/workflows/deploy.yml` will build & publish the link automatically on every push.)*
 
@@ -50,13 +50,31 @@ Built as a complete **Romantic Glass Studio** redesign on top of the mathematica
    - **Blush & Ruby** — luminous ruby core fading into soft pastel rose tips
    - **Sapphire Galaxy** — bioluminescent indigo-sapphire petals with violet starlight edges
    - **Champagne Pearl** — warm rose-bronze core with ivory-gold pearl tips
-2. **3D Starfield, Floating Embers & Click-to-Burst Sparkles ([`atmosphere.ts`](src/rose/graphics/atmosphere.ts)):**
+2. **3D Starfield, Floating Embers, Falling Petals & Sparkle Bursts ([`atmosphere.ts`](src/rose/graphics/atmosphere.ts)):**
    - **1,400** twinkling 3D stars slowly rotating in the background sky
    - **260** warm bokeh embers drifting upward around the rose
+   - **48** glowing rose-petal flakes drifting gently downward
    - **220** interactive burst particles + a **GLSL petal shockwave ripple** whenever you click the rose or press **`✦ sparkle`**
-3. **Romantic Glass Studio UI ([`index.html`](index.html), [`style.css`](src/style.css), [`ui.js`](src/ui.js)):**
-   - Floating glassmorphic HUD with brand badge, live theme swatches, auto-orbit toggle, and multilingual search
+3. **Rose ↔ 3D Heart Morph ([`roseGeometry.ts`](src/rose/graphics/roseGeometry.ts), [`roseShaders.ts`](src/rose/graphics/roseShaders.ts)):**
+   - Click **`♥ heart`** in Explore Mode to smoothly morph all `22,186` phrases from the sculpted rose into a **gently beating 3D heart** of 117 languages—and back again!
+4. **Personalize Modal, Keepsake Postcard & Soundscape ([`soundscape.ts`](src/rose/audio/soundscape.ts), [`pronunciations.ts`](src/rose/data/pronunciations.ts)):**
+   - **`💌 personalize`** builds a shareable URL with custom **To**, **From**, **Proposal/Love Note**, **Theme**, and **Featured Language**
+   - **`🔇 / 🔊 sound`** toggles a built-in Web Audio API romantic ambient pad + pentatonic chimes (zero external audio files)
+   - **`📸 save`** captures a high-resolution PNG keepsake postcard with your dedication overlay
+   - **`🎲 surprise`** + **Pronunciation Guide** lets you hop to random languages and see romanized pronunciations (e.g. *Saranghae*, *Ani ohev otakh*, *Naan unnai kaadhalikkiren*)
+   - **Live Bloom Scrubber** manually opens and closes all 52 petals from `0%` to `100%` in real time
+5. **Romantic Glass Studio UI ([`index.html`](index.html), [`style.css`](src/style.css), [`ui.js`](src/ui.js)):**
+   - Floating glassmorphic HUD with brand badge, dedication pill, live theme swatches, auto-orbit toggle, and multilingual search
    - In `?reel` / `?render` mode, a sleek **Eternal Rose Studio** language ribbon streams phrases in native scripts (replacing the old developer terminal)
+
+---
+
+## 🌟 Interactive Studio Highlights
+
+| Explore Studio & Bloom Slider | Rose ↔ 3D Heart Morph | Personalize & Share Modal |
+| :---: | :---: | :---: |
+| <img src="docs/feature-explore.png" alt="Explore mode with bloom scrubber, falling petals, and dedication pill" width="280" /> | <img src="docs/feature-heart.png" alt="22,186 phrases morphed into a glowing 3D heart" width="280" /> | <img src="docs/feature-personalize.png" alt="Personalize modal to create custom shareable links" width="280" /> |
+| Full-screen starlight studio with custom dedication pill, falling petals, and real-time bloom scrubber. | All 22,186 phrases arranged across a volumetric beating 3D heart (`♥ heart`). | Create custom `?to=`, `?from=`, `?msg=`, `?theme=`, and `?lang=` links with one click. |
 
 ---
 
@@ -82,7 +100,8 @@ Every frame below is rendered live in WebGL from **22,186 instanced text quads**
 | :--- | :--- | :--- |
 | **3D Rendering Engine** | **Three.js** (`^0.170.0`) | `WebGLRenderer`, `InstancedBufferGeometry`, `OrbitControls` (with auto-orbit), `CatmullRomCurve3`, `Raycaster` |
 | **Custom GPU Shaders** | **GLSL (Vertex + Fragment)** | Morphing (`scatter → bud → bloom`), quaternion SLERP, live theme blending, click shockwave ripple, un-mirrored backfaces, Fresnel rim glow |
-| **Atmospheric Particles** | **Custom `THREE.Points` Shaders** | `1,400` twinkling stars, `260` drifting bokeh embers, `220` click-to-burst sparkle particles |
+| **Atmospheric Particles** | **Custom `THREE.Points` Shaders** | `1,400` twinkling stars, `260` drifting bokeh embers, `48` falling glowing petals, `220` click-to-burst sparkle particles |
+| **Web Audio Soundscape** | **Native Web Audio API** | Synthesized Fmaj9 ambient chord pad + pentatonic chimes with zero external audio assets |
 | **Post-Processing** | **Three.js EffectComposer** | `RenderPass` → `UnrealBloomPass` → `OutputPass` with `ACESFilmicToneMapping` |
 | **2D Glyph Atlas** | **HTML5 Canvas 2D API** | Measures and shelf-packs all 117 phrases (including RTL scripts) into a mipmapped **4096×4096** texture atlas |
 | **Typography** | **Google Noto Fonts + `@fontsource/space-grotesk`** | 20+ Noto script families + `Cormorant Garamond` + `JetBrains Mono` + `Space Grotesk` |
@@ -117,9 +136,15 @@ flowchart LR
 | Input / Control | Action |
 | :--- | :--- |
 | **Theme Swatches** (top-right) | Switch live between **Crimson & Gold**, **Blush & Ruby**, **Sapphire Galaxy**, and **Champagne Pearl** |
+| **`💌 personalize`** | Open the link builder to set **To**, **From**, **Custom Quote**, **Theme**, and **Featured Language** |
+| **`♥ heart`** | Smoothly morph all 22,186 phrases between the **3D Rose** and a **beating 3D Heart** |
 | **Click Rose / `✦ sparkle`** | Trigger a 3D sparkle particle burst and shader ripple across the petals |
+| **`🔊 / 🔇 sound`** | Toggle built-in Web Audio API ambient pad and interactive chimes |
+| **`📸 save`** | Download a high-resolution PNG keepsake postcard with your dedication |
+| **`🎲 surprise`** | Fly to a random language on the petals with romanized pronunciation |
+| **Bloom Slider** (bottom-center) | Scrub petal openness live between `0%` (tight bud) and `100%` (full bloom) |
 | **Drag / Scroll** | Orbit around the 3D rose and zoom smoothly (`0.35` – `16`) |
-| **Search Bar** (or type anywhere) | Search any of the 117 languages by name or native phrase (`tamil`, `사랑해`, `je t'aime`) to fly straight to it |
+| **Search Bar** (or type anywhere) | Search any of the 117 languages by name, pronunciation, or native phrase (`tamil`, `saranghae`, `사랑해`) to fly straight to it |
 | **`⟳ orbit`** | Toggle gentle auto-rotation in Explore Mode |
 | **`Esc` / `overview`** | Fly smoothly back to the full rose portrait |
 | **`Space` / `replay`** | Replay the 35-second bloom animation |
@@ -172,13 +197,16 @@ rose-of-117-languages/
     ├── ui.js                         # Live counters, phase chips, act label & language ribbon
     ├── style.css                     # Glassmorphic theme-aware styling
     └── rose/
-        ├── data/languages.ts         # 117 languages, phrases, font mappings, and RTL flags
+        ├── audio/soundscape.ts       # Web Audio API ambient pad & pentatonic chimes
+        ├── data/
+        │   ├── languages.ts          # 117 languages, phrases, font mappings, and RTL flags
+        │   └── pronunciations.ts     # Romanized pronunciation guide for non-Latin scripts
         └── graphics/
             ├── themes.ts             # 4 live color palettes (Crimson, Blush, Sapphire, Champagne)
-            ├── atmosphere.ts         # 1,400 stars, 260 embers & 220 click-burst particles
+            ├── atmosphere.ts         # 1,400 stars, 260 embers, 48 falling petals & 220 burst sparks
             ├── textAtlas.ts          # 4096x4096 Canvas 2D multi-script glyph atlas
-            ├── roseGeometry.ts       # Procedural 22,186-quad rose geometry
-            ├── roseShaders.ts        # Custom GLSL morph, theme, ripple & anti-mirror shaders
+            ├── roseGeometry.ts       # Procedural 22,186-quad rose & 3D heart target buffers
+            ├── roseShaders.ts        # Custom GLSL morph, heart-beat, theme, ripple & anti-mirror shaders
             └── timeline.ts           # 35s camera spline & morph timing curves
 ```
 
@@ -190,6 +218,6 @@ This project builds upon and credits the original open-source creators:
 
 - **Original Project & Concept — [Rohit · CodeSmash](https://github.com/RohitN22595):** Created [`RohitN22595/rose-of-117-languages`](https://github.com/RohitN22595/rose-of-117-languages) — the interactive 3D word-rose showcase, spotlight phrase zooms, explore search, and deterministic Puppeteer/FFmpeg exporter ([`LICENSE`](LICENSE)).
 - **Core Procedural Rose & Language Data — Rishi Sharma:** Created the MIT-licensed `src/rose/` procedural Fibonacci petal geometry, 117-language dataset, and base shaders ([`src/rose/LICENSE`](src/rose/LICENSE)).
-- **Romantic Glass Studio Redesign — [Varun Thej (`varunthej-8630`)](https://github.com/varunthej-8630/here-is-your-flower):** Redesigned the full UI/UX into a Romantic Glass Studio (removing the coder terminal), added 4 live GPU color themes (`Crimson & Gold`, `Blush & Ruby`, `Sapphire Galaxy`, `Champagne Pearl`), a `1,400`-star 3D starfield, `260` drifting bokeh embers, `220` click-to-burst sparkle particles with a GLSL shockwave ripple, auto-orbit controls, and updated documentation.
+- **Romantic Glass Studio Redesign — [Varun Thej (`varunthej-8630`)](https://github.com/varunthej-8630/here-is-your-flower):** Redesigned the full UI/UX into a Romantic Glass Studio (removing the coder terminal), added 4 live GPU color themes (`Crimson & Gold`, `Blush & Ruby`, `Sapphire Galaxy`, `Champagne Pearl`), a `1,400`-star 3D starfield, `260` drifting bokeh embers, `48` falling glowing petals, `220` click-to-burst sparkle particles with a GLSL shockwave ripple, Rose ↔ 3D Heart morph, Web Audio ambient soundscape, Personalize & Share link builder, Keepsake PNG postcard export, romanized pronunciation guide, live bloom scrubber, and updated documentation.
 
 Licensed under the [MIT License](LICENSE) (original copyright notices preserved in [`LICENSE`](LICENSE) and [`src/rose/LICENSE`](src/rose/LICENSE)).

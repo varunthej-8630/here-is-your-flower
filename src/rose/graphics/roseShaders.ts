@@ -11,11 +11,14 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
   attribute vec4 aColorPart;
   attribute vec4 aBudColorSeed;
   attribute vec2 aTiming;
+  attribute vec3 aHeartPos;
+  attribute vec4 aHeartRot;
 
   uniform float uTime;
   uniform float uGatherProgress;
   uniform float uStemProgress;
   uniform float uBloomProgress;
+  uniform float uHeartProgress;
   uniform float uBurst;
   uniform vec3 uBurstOrigin;
 
@@ -133,6 +136,26 @@ export const ROSE_VERTEX_SHADER = /* glsl */ `
     vec4 scatterQuat = vec4(0.0, 0.0, sin((aSeed - 0.5) * 0.15), cos((aSeed - 0.5) * 0.15));
     vec4 quat = slerpQuat(scatterQuat, targetQuat, smoothstep(0.18, 0.95, gatherT));
 
+    // Morph smoothly between Rose and beating 3D Heart of 117 languages
+    float heartT = quintic(uHeartProgress);
+    if (heartT > 0.001) {
+      float beatPhase = fract(uTime * 0.85);
+      float lub = exp(-pow((beatPhase - 0.14) * 14.0, 2.0));
+      float dub = exp(-pow((beatPhase - 0.30) * 16.0, 2.0)) * 0.65;
+      float pulse = 1.0 + (lub + dub) * 0.045 * heartT;
+      vec3 hPos = (aHeartPos - vec3(0.0, 0.25, 0.0)) * pulse + vec3(0.0, 0.25, 0.0);
+      // Slight spiral arc mid-flight during Rose <-> Heart transition
+      float arcAngle = sin(heartT * 3.14159265) * (0.45 + aSeed * 0.6);
+      float cH = cos(arcAngle), sH = sin(arcAngle);
+      vec3 midPos = mix(pos, hPos, heartT);
+      pos = vec3(
+        midPos.x * cH - midPos.z * sH,
+        midPos.y + sin(heartT * 3.14159265) * (aSeed - 0.5) * 0.35,
+        midPos.x * sH + midPos.z * cH
+      );
+      quat = slerpQuat(quat, aHeartRot, heartT);
+    }
+
     float liveAmp = smoothstep(0.4, 1.0, gatherT);
     if (isPetal) {
       float breath = sin(uTime * 1.15 + aLayerIndex * 3.2 + aSeed * 4.0) * 0.012 * (0.25 + 0.75 * bloomT);
@@ -188,6 +211,7 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
   uniform float uBloomProgress;
   uniform float uMacroDim;
   uniform float uTime;
+  uniform float uHeartProgress;
 
   uniform vec3 uThemeCore;
   uniform vec3 uThemeMid;
@@ -238,8 +262,11 @@ export const ROSE_FRAGMENT_SHADER = /* glsl */ `
       baseCol += uThemeGlow * fresnel * (0.22 + 0.34 * vLayerIndex);
     } else {
       float lumG = clamp(dot(vColor, vec3(0.299, 0.587, 0.114)) * 1.6, 0.0, 1.0);
-      baseCol = mix(uThemeFoliage * 0.62, uThemeFoliage * 1.38 + vec3(0.16, 0.24, 0.18), lumG);
-      baseCol += uThemeFoliage * fresnel * 0.38;
+      vec3 foliageCol = mix(uThemeFoliage * 0.62, uThemeFoliage * 1.38 + vec3(0.16, 0.24, 0.18), lumG);
+      foliageCol += uThemeFoliage * fresnel * 0.38;
+      // When morphed into a 3D heart, blend foliage instances into the luminous heart palette
+      vec3 heartFoliageCol = mix(uThemeMid, uThemeTip, lumG * 0.7 + vSeed * 0.3) + uThemeGlow * fresnel * 0.35;
+      baseCol = mix(foliageCol, heartFoliageCol, smoothstep(0.15, 0.85, uHeartProgress));
     }
 
     // Distance-based macro separation without blowing out foreground text
@@ -271,6 +298,7 @@ export function createRoseMaterial(
       uStemProgress: { value: 0 },
       uBloomProgress: { value: 0 },
       uMacroDim: { value: 0 },
+      uHeartProgress: { value: 0 },
       uBurst: { value: 0 },
       uBurstOrigin: { value: new THREE.Vector3(0, 0.35, 0) },
       uThemeCore: { value: initialTheme.core.clone() },

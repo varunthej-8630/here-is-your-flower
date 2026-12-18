@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Eternal Rose — Love in 117 Languages</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23070306'/%3E%3Ctext x='32' y='43' font-size='34' text-anchor='middle'%3E%F0%9F%8C%B9%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;500&family=Noto+Sans+Armenian:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Sans+Ethiopic:wght@400;500&family=Noto+Sans+Georgian:wght@400;500&family=Noto+Sans+Gujarati:wght@400;500&family=Noto+Sans+Gurmukhi:wght@400;500&family=Noto+Sans+Hebrew:wght@400;500&family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Noto+Sans+Kannada:wght@400;500&family=Noto+Sans+Khmer:wght@400;500&family=Noto+Sans+Lao:wght@400;500&family=Noto+Sans+Malayalam:wght@400;500&family=Noto+Sans+Myanmar:wght@400;500&family=Noto+Sans+Oriya:wght@400;500&family=Noto+Sans+SC:wght@400;500&family=Noto+Sans+Sinhala:wght@400;500&family=Noto+Sans+TC:wght@400;500&family=Noto+Sans+Tamil:wght@400;500&family=Noto+Sans+Telugu:wght@400;500&family=Noto+Sans+Thai:wght@400;500&family=Noto+Sans:wght@400;500&family=Noto+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
@@ -14,14 +15,17 @@
       <canvas id="gl"></canvas>
       <div class="aurora" aria-hidden="true"></div>
 
-      <!-- Top-left brand + intro phase pills -->
+      <!-- Top-left brand + dedication + intro phase pills -->
       <header class="hud-top-left">
-        <div class="brand-pill">
-          <span class="brand-glyph">✿</span>
-          <div class="brand-text">
-            <strong>Eternal Rose</strong>
-            <small>117 Languages · 22,186 Phrases</small>
+        <div class="brand-row">
+          <div class="brand-pill">
+            <span class="brand-glyph">✿</span>
+            <div class="brand-text">
+              <strong>Eternal Rose</strong>
+              <small>117 Languages · 22,186 Phrases</small>
+            </div>
           </div>
+          <div class="dedication-pill" id="dedication" hidden></div>
         </div>
 
         <div class="chips" id="chips">
@@ -37,7 +41,11 @@
       <div class="hud-top-right" id="hudRight">
         <div class="theme-bar" id="themeBar" role="group" aria-label="Rose color themes"></div>
         <div class="controls" id="controls">
+          <button id="personalize" title="Create a personalized love link">💌 personalize</button>
+          <button id="heart" title="Morph between Rose and 3D Heart">♥ heart</button>
           <button id="burst" title="Sparkle burst on the rose">✦ sparkle</button>
+          <button id="sound" title="Toggle romantic ambient music & chimes">🔇 sound</button>
+          <button id="save" title="Save keepsake PNG postcard">📸 save</button>
           <button id="skip">skip intro ⏭</button>
           <button id="overview">overview</button>
           <button id="orbit" class="active" title="Toggle gentle auto-rotation">⟳ orbit</button>
@@ -46,14 +54,24 @@
         </div>
       </div>
 
-      <!-- Explore mode language search -->
+      <!-- Explore mode language search + surprise -->
       <div class="explore" id="explore">
-        <div class="search">
-          <span class="ico">⌕</span>
-          <input id="q" placeholder="search a language… tamil, 사랑해, french" autocomplete="off" spellcheck="false" />
-          <div class="results" id="results"></div>
+        <div class="search-row">
+          <div class="search">
+            <span class="ico">⌕</span>
+            <input id="q" placeholder="search a language… tamil, 사랑해, french" autocomplete="off" spellcheck="false" />
+          </div>
+          <button id="surprise" class="surprise-btn" title="Fly to a random language">🎲 surprise</button>
         </div>
+        <div class="results" id="results"></div>
         <div class="hint">drag to orbit · scroll to zoom · click rose for sparkle burst · esc = overview</div>
+      </div>
+
+      <!-- Explore mode bottom bloom scrubber -->
+      <div class="explore-dock" id="exploreDock">
+        <label for="bloomRange">bloom</label>
+        <input id="bloomRange" type="range" min="0" max="100" value="100" aria-label="Petal bloom openness" />
+        <span id="bloomVal">100%</span>
       </div>
 
       <!-- Bottom-left live woven counters -->
@@ -67,10 +85,11 @@
         <div class="spot-k">now reading</div>
         <div class="spot-lang" id="spotLang"></div>
         <div class="spot-native" id="spotNative"></div>
+        <div class="spot-pron" id="spotPron"></div>
         <div class="spot-mean">= “i love you”</div>
       </div>
 
-      <!-- Poetic reveal quote -->
+      <!-- Poetic reveal quote (supports personalized message) -->
       <div class="quote" id="quote">Love has no language,<br />yet every language knows how to express it.</div>
 
       <!-- Slim timeline progress -->
@@ -89,6 +108,64 @@
       <div class="ribbon" id="log"></div>
     </section>
   </div>
+
+  <!-- Personalize & Share Link Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="modalTitle">💌 Personalize Your Rose</h2>
+          <p>Create a custom shareable link for someone special—no setup required.</p>
+        </div>
+        <button class="modal-x" id="pClose" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-grid">
+        <label class="field">
+          <span>To (Recipient)</span>
+          <input id="pTo" type="text" maxlength="40" placeholder="e.g. Ananya" />
+        </label>
+        <label class="field">
+          <span>From (Your Name)</span>
+          <input id="pFrom" type="text" maxlength="40" placeholder="e.g. Varun" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Love Note / Proposal Quote</span>
+        <textarea id="pMsg" rows="2" maxlength="160" placeholder="e.g. Every petal carries my heart — will you be mine?"></textarea>
+      </label>
+
+      <div class="modal-grid">
+        <label class="field">
+          <span>Rose Theme</span>
+          <select id="pTheme">
+            <option value="crimson">Crimson & Gold</option>
+            <option value="blush">Blush & Ruby</option>
+            <option value="sapphire">Sapphire Galaxy</option>
+            <option value="champagne">Champagne Pearl</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Featured Language (Optional)</span>
+          <select id="pLang">
+            <option value="">None (Full Rose Overview)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="share-box">
+        <input id="pUrl" type="text" readonly aria-label="Shareable link" />
+        <button id="pCopy" class="btn-primary">Copy Link</button>
+      </div>
+
+      <div class="modal-actions">
+        <button id="pReset" class="btn-ghost">Reset</button>
+        <button id="pApply" class="btn-primary">Preview Now</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

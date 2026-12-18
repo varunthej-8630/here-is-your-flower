@@ -101,6 +101,54 @@ const BURST_FRAG = /* glsl */ `
   }
 `;
 
+const PETAL_FALL_VERT = /* glsl */ `
+  attribute float aSize;
+  attribute float aPhase;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  varying float vAlpha;
+  varying float vAngle;
+  varying float vMix;
+
+  void main() {
+    vec3 p = position;
+    float t = uTime * (0.28 + 0.12 * fract(aPhase * 5.3)) + aPhase * 12.0;
+    p.y = 4.6 - mod(t * 0.65 + aPhase * 9.0, 9.2);
+    p.x += sin(t * 1.2 + aPhase * 6.28) * 0.55;
+    p.z += cos(t * 0.95 + aPhase * 4.71) * 0.55;
+
+    float fade = smoothstep(-4.6, -2.8, p.y) * (1.0 - smoothstep(2.9, 4.6, p.y));
+    vAlpha = fade * 0.72;
+    vAngle = uTime * (0.7 + fract(aPhase * 3.1)) + aPhase * 6.28;
+    vMix = fract(aPhase * 7.13);
+
+    vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+    gl_PointSize = aSize * uPixelRatio * (22.0 / max(1.0, -mvPos.z));
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const PETAL_FALL_FRAG = /* glsl */ `
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying float vAlpha;
+  varying float vAngle;
+  varying float vMix;
+
+  void main() {
+    vec2 p = gl_PointCoord - 0.5;
+    float c = cos(vAngle), s = sin(vAngle);
+    vec2 rp = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+    // Soft rose-petal teardrop silhouette
+    rp.x *= 1.65;
+    float d = length(rp + vec2(0.0, 0.08 * rp.x * rp.x));
+    if (d > 0.44) discard;
+    float shape = smoothstep(0.44, 0.12, d);
+    vec3 col = mix(uColorA, uColorB, vMix);
+    gl_FragColor = vec4(col * 1.15, shape * vAlpha);
+  }
+`;
+
 export interface AtmosphereSystem {
   group: THREE.Group;
   setTheme: (theme: RoseTheme) => void;
@@ -228,6 +276,40 @@ export function createAtmosphere(
   burstPoints.frustumCulled = false;
   group.add(burstPoints);
 
+  // 4. Falling Glowing Rose Petals (48 drifting petal flakes)
+  const PETAL_COUNT = 48;
+  const petalPos = new Float32Array(PETAL_COUNT * 3);
+  const petalSize = new Float32Array(PETAL_COUNT);
+  const petalPhase = new Float32Array(PETAL_COUNT);
+  for (let i = 0; i < PETAL_COUNT; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const rad = 1.0 + Math.random() * 4.2;
+    petalPos[i * 3] = Math.cos(ang) * rad;
+    petalPos[i * 3 + 1] = (Math.random() - 0.5) * 9.0;
+    petalPos[i * 3 + 2] = Math.sin(ang) * rad;
+    petalSize[i] = 5.5 + Math.random() * 6.5;
+    petalPhase[i] = Math.random();
+  }
+  const petalGeo = new THREE.BufferGeometry();
+  petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
+  petalGeo.setAttribute('aSize', new THREE.BufferAttribute(petalSize, 1));
+  petalGeo.setAttribute('aPhase', new THREE.BufferAttribute(petalPhase, 1));
+  const petalMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: pixelRatio },
+      uColorA: { value: initialTheme.mid.clone() },
+      uColorB: { value: initialTheme.tip.clone() },
+    },
+    vertexShader: PETAL_FALL_VERT,
+    fragmentShader: PETAL_FALL_FRAG,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const fallingPetals = new THREE.Points(petalGeo, petalMat);
+  group.add(fallingPetals);
+
   function triggerBurst(origin: THREE.Vector3) {
     for (let i = 0; i < BURST_COUNT; i++) {
       const theta = Math.random() * Math.PI * 2;
@@ -251,11 +333,14 @@ export function createAtmosphere(
     emberMat.uniforms.uColorA.value.copy(theme.emberPrimary);
     emberMat.uniforms.uColorB.value.copy(theme.emberSecondary);
     burstMat.uniforms.uColor.value.copy(theme.emberPrimary);
+    petalMat.uniforms.uColorA.value.copy(theme.mid);
+    petalMat.uniforms.uColorB.value.copy(theme.tip);
   }
 
   function update(time: number, dt: number) {
     starMat.uniforms.uTime.value = time;
     emberMat.uniforms.uTime.value = time;
+    petalMat.uniforms.uTime.value = time;
     stars.rotation.y = time * 0.012;
 
     let anyAlive = false;
@@ -287,6 +372,8 @@ export function createAtmosphere(
     emberMat.dispose();
     burstGeo.dispose();
     burstMat.dispose();
+    petalGeo.dispose();
+    petalMat.dispose();
   }
 
   return { group, setTheme, triggerBurst, update, dispose };

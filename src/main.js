@@ -10,19 +10,17 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 import { LANGUAGES } from "./rose/data/languages";
+import { getPronunciation } from "./rose/data/pronunciations";
 import { createLanguageTextAtlas } from "./rose/graphics/textAtlas";
 import { buildRoseGeometryBuffers, PART_PETAL } from "./rose/graphics/roseGeometry";
 import { createRoseMaterial, applyThemeToMaterial } from "./rose/graphics/roseShaders";
 import { createAtmosphere } from "./rose/graphics/atmosphere";
 import { THEMES, THEME_ORDER } from "./rose/graphics/themes";
+import { createSoundscape } from "./rose/audio/soundscape";
 import { evaluateTimeline, sampleCameraCurve } from "./rose/graphics/timeline";
 import { updateUI, buildLog } from "./ui.js";
 
 // ---------------------------------------------------------------- timeline
-// 0 → 20s    awakening, roots, bloom, macro and orbit
-// 20 → 29.7  "read": camera zooms onto real phrases on the petals
-// 29.7 → 35  pull back to full rose portrait, quote reveal
-// then (live page only) explore mode: orbit, zoom, search any language, sparkle burst
 const SPOT_LANGS = ["Tamil", "Hindi", "Korean", "Arabic", "French"];
 const SPOT_START = 20.2;
 const SPOT_DUR = 1.9;
@@ -42,6 +40,39 @@ let currentThemeId = initialThemeParam && THEMES[initialThemeParam] ? initialThe
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const escHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// ---------------------------------------------------------------- personalization state
+const customState = {
+  to: (QS.get("to") || "").trim().slice(0, 40),
+  from: (QS.get("from") || "").trim().slice(0, 40),
+  msg: (QS.get("msg") || "").trim().slice(0, 160),
+  lang: (QS.get("lang") || "").trim(),
+};
+
+function applyPersonalizationToDOM() {
+  const dedEl = document.getElementById("dedication");
+  const quoteEl = document.getElementById("quote");
+  if (dedEl) {
+    const parts = [];
+    if (customState.to) parts.push(`For ${customState.to}`);
+    if (customState.from) parts.push(`From ${customState.from}`);
+    if (parts.length > 0) {
+      dedEl.textContent = parts.join(" · ");
+      dedEl.hidden = false;
+    } else {
+      dedEl.hidden = true;
+    }
+  }
+  if (quoteEl) {
+    if (customState.msg) {
+      const fromLine = customState.from ? `<span class="quote-from">— ${escHtml(customState.from)}</span>` : "";
+      quoteEl.innerHTML = `${escHtml(customState.msg)}${fromLine}`;
+    } else {
+      quoteEl.innerHTML = "Love has no language,<br />yet every language knows how to express it.";
+    }
+  }
+}
 
 // ---------------------------------------------------------------- spotlight phrases
 function phraseTexture(lang, glowHex = "#ff4687") {
@@ -115,6 +146,8 @@ function makeSpot(metadata, roseGroup, langIndex, wantAz, glowHex) {
 
 // ---------------------------------------------------------------- scene
 async function init() {
+  applyPersonalizationToDOM();
+
   const vp = document.getElementById("viewport");
   const size = () => [vp.clientWidth, vp.clientHeight];
   let [W, H] = size();
@@ -142,6 +175,8 @@ async function init() {
   const atmosphere = createAtmosphere(theme0, pixelRatio);
   scene.add(atmosphere.group);
 
+  const soundscape = createSoundscape();
+
   const roseGroup = new THREE.Group();
   scene.add(roseGroup);
 
@@ -164,6 +199,8 @@ async function init() {
     set("aColorPart", buf.colorPart, 4);
     set("aBudColorSeed", buf.budColorSeed, 4);
     set("aTiming", buf.timing, 2);
+    set("aHeartPos", buf.heartPos, 3);
+    set("aHeartRot", buf.heartRot, 4);
     return g;
   };
   const material = createRoseMaterial(atlas.texture, theme0);
@@ -204,7 +241,10 @@ async function init() {
     }).join("");
     themeBar.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-theme]");
-      if (btn) setTheme(btn.dataset.theme);
+      if (btn) {
+        setTheme(btn.dataset.theme);
+        soundscape.playChime(THEME_ORDER.indexOf(btn.dataset.theme));
+      }
     });
   }
   setTheme(currentThemeId);
@@ -222,32 +262,34 @@ async function init() {
   let lastT = null;
   let burstStrength = 0;
 
-  function triggerSparkleBurst(worldPoint) {
+  function triggerSparkleBurst(worldPoint, chimeStep) {
     const origin = worldPoint ? worldPoint.clone() : new THREE.Vector3(0, 0.35, 0);
     atmosphere.triggerBurst(origin);
     roseGroup.worldToLocal(origin);
     material.uniforms.uBurstOrigin.value.copy(origin);
     burstStrength = 1.0;
     material.uniforms.uBurst.value = 1.0;
+    soundscape.playChime(chimeStep);
   }
 
   const setFov = (fov) => { if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } };
   const fovAt = (t) => 30 + 12 * smooth(6.0, 9.0, t) - 8 * smooth(SPOT_END, SPOT_END + 2.5, t) + (FULL ? 4 : 0);
   const roseRotAt = (t) => (t >= 16.5 ? (t - 16.5) * 0.068 : Math.sin(t * 0.25) * 0.03);
 
-  function setUniforms(t, snap) {
+  function setUniforms(t, snap, bloomOverride = null, heartProgress = 0) {
     const u = material.uniforms;
     u.uTime.value = t;
     u.uGatherProgress.value = snap.gatherProgress;
     u.uStemProgress.value = snap.stemProgress;
-    u.uBloomProgress.value = snap.bloomProgress;
+    u.uBloomProgress.value = bloomOverride !== null ? bloomOverride : snap.bloomProgress;
     u.uMacroDim.value = snap.macroDim;
+    u.uHeartProgress.value = heartProgress;
   }
 
   // ---- scripted reel (also used frame by frame for MP4/stills export)
   function renderAt(t) {
     const snap = evaluateTimeline(Math.min(t, ROSE_END));
-    setUniforms(t, snap);
+    setUniforms(t, snap, null, 0);
     atmosphere.update(t, 1 / 30);
     roseGroup.rotation.y = roseRotAt(t);
     roseGroup.updateMatrixWorld(true);
@@ -337,20 +379,53 @@ async function init() {
   const settledSnap = evaluateTimeline(ROSE_END);
   let focus = null;
   let flying = false;
+  let heartTarget = 0;
+  let heartProgress = 0;
+  let manualBloom = null;
+  let didInitialFeaturedFly = false;
   const flyPos = new THREE.Vector3(), flyTarget = new THREE.Vector3();
   const searchCache = new Map();
 
   const ui = {
+    personalize: document.getElementById("personalize"),
+    heart: document.getElementById("heart"),
     burst: document.getElementById("burst"),
+    sound: document.getElementById("sound"),
+    save: document.getElementById("save"),
     skip: document.getElementById("skip"),
     replay: document.getElementById("replay"),
     fs: document.getElementById("fs"),
     overview: document.getElementById("overview"),
     orbit: document.getElementById("orbit"),
+    surprise: document.getElementById("surprise"),
+    bloomRange: document.getElementById("bloomRange"),
+    bloomVal: document.getElementById("bloomVal"),
     explore: document.getElementById("explore"),
     q: document.getElementById("q"),
     results: document.getElementById("results"),
   };
+
+  function getHeartCameraPos() {
+    return new THREE.Vector3(0, 0.45, 8.2).applyQuaternion(roseGroup.quaternion);
+  }
+
+  function setHeartMode(on) {
+    heartTarget = on ? 1 : 0;
+    ui.heart.classList.toggle("active", on);
+    if (on && focus) {
+      focus.mesh.visible = false;
+      focus = null;
+    }
+    if (on) {
+      // Frame the 3D heart squarely from its front face in world space
+      flyTo(getHeartCameraPos(), new THREE.Vector3(0, 0.2, 0));
+      triggerSparkleBurst(new THREE.Vector3(0, 0.3, 0), 4);
+    } else {
+      sampleCameraCurve(25, desiredPos, desiredTarget);
+      flyTo(desiredPos, desiredTarget);
+      triggerSparkleBurst(new THREE.Vector3(0, 0.3, 0), 1);
+    }
+  }
 
   function enterExplore() {
     if (mode === "explore") return;
@@ -361,14 +436,28 @@ async function init() {
     camera.position.copy(p0);
     controls.target.copy(l0);
     camera.lookAt(l0);
+    document.body.classList.add("exploring");
+
+    if (!didInitialFeaturedFly && customState.lang) {
+      didInitialFeaturedFly = true;
+      const idx = LANGUAGES.findIndex((l) => fold(l.name) === fold(customState.lang));
+      if (idx >= 0) {
+        focusLanguage(idx);
+        return;
+      }
+    }
     sampleCameraCurve(25, desiredPos, desiredTarget);
     flyTo(desiredPos, desiredTarget);
-    document.body.classList.add("exploring");
-    ui.q.focus({ preventScroll: true });
   }
 
   function replay() {
     if (focus) { focus.mesh.visible = false; focus = null; }
+    heartTarget = 0;
+    heartProgress = 0;
+    manualBloom = null;
+    ui.heart.classList.remove("active");
+    ui.bloomRange.value = "100";
+    ui.bloomVal.textContent = "100%";
     mode = "intro";
     flying = false;
     controls.enabled = false;
@@ -388,12 +477,20 @@ async function init() {
   function overview() {
     if (focus) focus.mesh.visible = false;
     focus = null;
-    sampleCameraCurve(25, desiredPos, desiredTarget);
-    flyTo(desiredPos, desiredTarget);
+    if (heartTarget > 0.5) {
+      flyTo(getHeartCameraPos(), new THREE.Vector3(0, 0.2, 0));
+    } else {
+      sampleCameraCurve(25, desiredPos, desiredTarget);
+      flyTo(desiredPos, desiredTarget);
+    }
   }
 
   function focusLanguage(langIndex) {
     if (mode !== "explore") enterExplore();
+    if (heartTarget > 0.5) {
+      heartTarget = 0;
+      ui.heart.classList.remove("active");
+    }
     if (focus) focus.mesh.visible = false;
     const local = roseGroup.worldToLocal(camera.position.clone());
     const wantAz = Math.atan2(local.z, local.x);
@@ -406,11 +503,154 @@ async function init() {
     s.mesh.getWorldPosition(wp);
     wn.copy(s.normal).transformDirection(roseGroup.matrixWorld);
     flyTo(wp.clone().addScaledVector(wn, s.frame * 1.05).add(new THREE.Vector3(0, 0.04, 0)), wp.clone());
-    triggerSparkleBurst(wp);
+    triggerSparkleBurst(wp, langIndex);
     ui.results.innerHTML = "";
     ui.q.value = s.lang.name;
     ui.q.blur();
   }
+
+  // ---- save PNG keepsake postcard
+  function saveKeepsake() {
+    composer.render();
+    const out = document.createElement("canvas");
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const ctx = out.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(canvas, 0, 0);
+
+    const t = THEMES[currentThemeId];
+    const grad = ctx.createLinearGradient(0, out.height * 0.72, 0, out.height);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(1, "rgba(5,2,5,0.86)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, out.height * 0.72, out.width, out.height * 0.28);
+
+    const scale = out.height / 1080;
+    ctx.textAlign = "center";
+    const line1 = customState.msg || "Love has no language, yet every language knows how to express it.";
+    ctx.font = `italic 500 ${Math.round(34 * scale)}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillStyle = "#fdf5f7";
+    ctx.shadowColor = t.accentHex;
+    ctx.shadowBlur = 18;
+    ctx.fillText(line1, out.width / 2, out.height - Math.round(78 * scale));
+    ctx.shadowBlur = 0;
+
+    const subParts = [];
+    if (customState.to) subParts.push(`For ${customState.to}`);
+    if (customState.from) subParts.push(`From ${customState.from}`);
+    const line2 = subParts.length ? `${subParts.join(" · ")}  ·  Eternal Rose (117 Languages)` : "Eternal Rose · 22,186 phrases in 117 languages";
+    ctx.font = `500 ${Math.round(15 * scale)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = t.accentSoftHex;
+    ctx.fillText(line2, out.width / 2, out.height - Math.round(38 * scale));
+
+    const a = document.createElement("a");
+    a.download = "eternal-rose-keepsake.png";
+    a.href = out.toDataURL("image/png");
+    a.click();
+    soundscape.playChime(5);
+  }
+
+  // ---- personalize modal
+  const modal = {
+    backdrop: document.getElementById("modalBackdrop"),
+    close: document.getElementById("pClose"),
+    to: document.getElementById("pTo"),
+    from: document.getElementById("pFrom"),
+    msg: document.getElementById("pMsg"),
+    theme: document.getElementById("pTheme"),
+    lang: document.getElementById("pLang"),
+    url: document.getElementById("pUrl"),
+    copy: document.getElementById("pCopy"),
+    reset: document.getElementById("pReset"),
+    apply: document.getElementById("pApply"),
+  };
+
+  if (modal.lang) {
+    for (const l of LANGUAGES) {
+      const opt = document.createElement("option");
+      opt.value = l.name;
+      opt.textContent = `${l.name} — ${l.phrase}`;
+      modal.lang.appendChild(opt);
+    }
+  }
+
+  function buildShareUrl() {
+    const p = new URLSearchParams();
+    if (modal.to.value.trim()) p.set("to", modal.to.value.trim());
+    if (modal.from.value.trim()) p.set("from", modal.from.value.trim());
+    if (modal.msg.value.trim()) p.set("msg", modal.msg.value.trim());
+    if (modal.theme.value && modal.theme.value !== "crimson") p.set("theme", modal.theme.value);
+    if (modal.lang.value) p.set("lang", modal.lang.value);
+    const qs = p.toString();
+    return `${location.origin}${location.pathname}${qs ? `?${qs}` : ""}`;
+  }
+
+  function syncModalUrl() {
+    modal.url.value = buildShareUrl();
+  }
+
+  function openPersonalizeModal() {
+    modal.to.value = customState.to;
+    modal.from.value = customState.from;
+    modal.msg.value = customState.msg;
+    modal.theme.value = currentThemeId;
+    modal.lang.value = customState.lang;
+    syncModalUrl();
+    modal.backdrop.classList.add("open");
+    modal.backdrop.setAttribute("aria-hidden", "false");
+  }
+
+  function closePersonalizeModal() {
+    modal.backdrop.classList.remove("open");
+    modal.backdrop.setAttribute("aria-hidden", "true");
+  }
+
+  [modal.to, modal.from, modal.msg, modal.theme, modal.lang].forEach((el) => {
+    el?.addEventListener("input", syncModalUrl);
+    el?.addEventListener("change", syncModalUrl);
+  });
+
+  modal.copy?.addEventListener("click", async () => {
+    syncModalUrl();
+    try {
+      await navigator.clipboard.writeText(modal.url.value);
+      modal.copy.textContent = "✓ Copied!";
+      setTimeout(() => { modal.copy.textContent = "Copy Link"; }, 1800);
+    } catch {
+      modal.url.select();
+    }
+  });
+
+  modal.reset?.addEventListener("click", () => {
+    modal.to.value = "";
+    modal.from.value = "";
+    modal.msg.value = "";
+    modal.theme.value = "crimson";
+    modal.lang.value = "";
+    syncModalUrl();
+  });
+
+  modal.apply?.addEventListener("click", () => {
+    customState.to = modal.to.value.trim();
+    customState.from = modal.from.value.trim();
+    customState.msg = modal.msg.value.trim();
+    customState.lang = modal.lang.value;
+    setTheme(modal.theme.value || "crimson");
+    applyPersonalizationToDOM();
+    history.replaceState(null, "", buildShareUrl());
+    closePersonalizeModal();
+    if (customState.lang) {
+      const idx = LANGUAGES.findIndex((l) => l.name === customState.lang);
+      if (idx >= 0) focusLanguage(idx);
+    }
+    triggerSparkleBurst(new THREE.Vector3(0, 0.35, 0), 3);
+  });
+
+  modal.close?.addEventListener("click", closePersonalizeModal);
+  modal.backdrop?.addEventListener("click", (e) => {
+    if (e.target === modal.backdrop) closePersonalizeModal();
+  });
 
   // ---- click canvas to burst sparkles on rose
   const raycaster = new THREE.Raycaster();
@@ -440,18 +680,22 @@ async function init() {
     }
   });
 
-  // ---- search
+  // ---- search with pronunciation preview
   let active = 0;
   function renderResults() {
     const q = fold(ui.q.value.trim());
     if (!q) { ui.results.innerHTML = ""; return; }
     const hits = LANGUAGES.map((l, i) => ({ l, i }))
-      .filter(({ l }) => fold(l.name).includes(q) || fold(l.phrase).includes(q))
+      .filter(({ l }) => fold(l.name).includes(q) || fold(l.phrase).includes(q) || fold(getPronunciation(l.name) || "").includes(q))
       .sort((a, b) => fold(a.l.name).indexOf(q) - fold(b.l.name).indexOf(q))
       .slice(0, 7);
     active = Math.min(active, Math.max(0, hits.length - 1));
     ui.results.innerHTML = hits.length
-      ? hits.map(({ l, i }, k) => `<button data-i="${i}" class="${k === active ? "act" : ""}"><span>${l.name}</span><em style="font-family:${l.fontFamily.replace(/"/g, "'")}" dir="${l.rtl ? "rtl" : "ltr"}">${l.phrase}</em></button>`).join("")
+      ? hits.map(({ l, i }, k) => {
+          const pron = getPronunciation(l.name);
+          const label = pron ? `${l.name} (${pron})` : l.name;
+          return `<button data-i="${i}" class="${k === active ? "act" : ""}"><span>${escHtml(label)}</span><em style="font-family:${l.fontFamily.replace(/"/g, "'")}" dir="${l.rtl ? "rtl" : "ltr"}">${escHtml(l.phrase)}</em></button>`;
+        }).join("")
       : `<div class="none">no language found</div>`;
   }
   ui.q.addEventListener("input", () => { active = 0; renderResults(); });
@@ -469,16 +713,46 @@ async function init() {
     if (b) { e.preventDefault(); focusLanguage(+b.dataset.i); }
   });
 
-  ui.burst.addEventListener("click", () => triggerSparkleBurst(new THREE.Vector3(0, 0.35, 0)));
-  ui.skip.addEventListener("click", enterExplore);
-  ui.replay.addEventListener("click", replay);
-  ui.overview.addEventListener("click", overview);
-  ui.orbit.addEventListener("click", () => {
+  // ---- button bindings
+  ui.personalize?.addEventListener("click", openPersonalizeModal);
+  ui.heart?.addEventListener("click", () => setHeartMode(heartTarget < 0.5));
+  ui.burst?.addEventListener("click", () => triggerSparkleBurst(new THREE.Vector3(0, 0.35, 0)));
+  ui.sound?.addEventListener("click", () => {
+    const on = soundscape.toggle();
+    ui.sound.textContent = on ? "🔊 sound" : "🔇 sound";
+    ui.sound.classList.toggle("active", on);
+  });
+  ui.save?.addEventListener("click", saveKeepsake);
+  ui.skip?.addEventListener("click", enterExplore);
+  ui.replay?.addEventListener("click", replay);
+  ui.overview?.addEventListener("click", overview);
+  ui.orbit?.addEventListener("click", () => {
     controls.autoRotate = !controls.autoRotate;
     ui.orbit.classList.toggle("active", controls.autoRotate);
   });
-  ui.fs.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+  ui.surprise?.addEventListener("click", () => {
+    let idx = Math.floor(Math.random() * LANGUAGES.length);
+    if (focus && LANGUAGES.length > 1 && idx === focus.langIndex) {
+      idx = (idx + 1) % LANGUAGES.length;
+    }
+    focusLanguage(idx);
+  });
+  ui.bloomRange?.addEventListener("input", () => {
+    const val = Number(ui.bloomRange.value);
+    manualBloom = val / 100;
+    ui.bloomVal.textContent = `${val}%`;
+    if (heartTarget > 0.5) {
+      heartTarget = 0;
+      ui.heart.classList.remove("active");
+    }
+  });
+  ui.fs?.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+
   window.addEventListener("keydown", (e) => {
+    if (modal.backdrop?.classList.contains("open")) {
+      if (e.key === "Escape") closePersonalizeModal();
+      return;
+    }
     if (e.target === ui.q) return;
     if (e.code === "Space") { e.preventDefault(); replay(); }
     else if (e.key === "f" || e.key === "F") ui.fs.click();
@@ -508,7 +782,14 @@ async function init() {
     }
     if (mode === "explore") {
       const t = DURATION + (now - start) / 1000;
-      setUniforms(t, settledSnap);
+      const diff = heartTarget - heartProgress;
+      if (Math.abs(diff) > 0.001) {
+        heartProgress += diff * Math.min(1, dt * 2.6);
+      } else {
+        heartProgress = heartTarget;
+      }
+
+      setUniforms(t, settledSnap, manualBloom, heartProgress);
       atmosphere.update(t, dt);
 
       if (flying) {
@@ -533,7 +814,7 @@ async function init() {
       composer.render();
       updateUI(DURATION, settledSnap, DURATION, {
         spot: focus ? { ...focus.lang, alpha: focus.mesh.material.opacity } : null,
-        quote: focus ? 0 : quoteFade,
+        quote: focus || heartProgress > 0.15 ? 0 : quoteFade,
       });
     }
     requestAnimationFrame(loop);

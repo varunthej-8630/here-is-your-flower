@@ -30,6 +30,8 @@ export interface PackedAttributeBuffers {
   colorPart: Float32Array;        // vec4: color.rgb, partType
   budColorSeed: Float32Array;     // vec4: budColor.rgb, seed
   timing: Float32Array;           // vec2: gatherDelay, bloomDelay
+  heartPos: Float32Array;         // vec3: 3D heart surface position
+  heartRot: Float32Array;         // vec4: quaternion tangent to heart
 }
 
 export interface RoseGeometryData {
@@ -50,6 +52,8 @@ function createBufferSet(count: number): PackedAttributeBuffers {
     colorPart: new Float32Array(count * 4),
     budColorSeed: new Float32Array(count * 4),
     timing: new Float32Array(count * 2),
+    heartPos: new Float32Array(count * 3),
+    heartRot: new Float32Array(count * 4),
   };
 }
 
@@ -349,10 +353,59 @@ export function buildRoseGeometryBuffers(
 
   const tmpBudPos = new THREE.Vector3();
   const tmpBloomPos = new THREE.Vector3();
+  const tmpHeartPos = new THREE.Vector3();
   const tmpBudQuat = new THREE.Quaternion();
   const tmpBloomQuat = new THREE.Quaternion();
+  const tmpHeartQuat = new THREE.Quaternion();
   const tmpColor = new THREE.Color();
   const tmpBudCol = new THREE.Color();
+  const heartCenter = new THREE.Vector3(0, 0.25, 0);
+  const worldUp = new THREE.Vector3(0, 1, 0);
+  const tmpHeartRight = new THREE.Vector3();
+  const tmpHeartUp = new THREE.Vector3();
+  const tmpHeartNormal = new THREE.Vector3();
+  const tmpHeartMat = new THREE.Matrix4();
+
+  const evalHeart = (u: number, r: number, side: number, out: THREE.Vector3) => {
+    const sinU = Math.sin(u);
+    const hx = 16 * sinU * sinU * sinU;
+    const hy = 13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u);
+    const scale = 0.142;
+    const x = hx * r * scale;
+    const y = (hy + 2.3) * r * scale + 0.25;
+    const z = side * Math.sqrt(Math.max(0.0, 1.0 - r * r)) * 0.68;
+    return out.set(x, y, z);
+  };
+
+  const sampleHeartFrame = (idxSeed: number, posOut: THREE.Vector3, quatOut: THREE.Quaternion) => {
+    // Area-uniform sampling across both front & back shells of the 3D heart
+    const frac1 = (idxSeed * 0.61803398875) % 1;
+    const frac2 = (idxSeed * 0.7548776662) % 1;
+    const u = frac1 * Math.PI * 2 + (rand() - 0.5) * 0.06;
+    const r = Math.sqrt(clamp(frac2 + (rand() - 0.5) * 0.02, 0.002, 0.998));
+    const side = idxSeed % 2 === 0 ? 1 : -1;
+    evalHeart(u, r, side, posOut);
+
+    const eps = 0.02;
+    const pu = evalHeart(u + eps, r, side, new THREE.Vector3()).sub(posOut);
+    const pr = evalHeart(u, Math.min(0.999, r + eps), side, new THREE.Vector3()).sub(posOut);
+    tmpHeartNormal.crossVectors(pr, pu);
+    if (tmpHeartNormal.lengthSq() < 1e-8) {
+      tmpHeartNormal.set(0, 0, side);
+    }
+    tmpHeartNormal.normalize();
+    if (tmpHeartNormal.dot(posOut.clone().sub(heartCenter)) < 0) {
+      tmpHeartNormal.negate();
+    }
+    if (Math.abs(tmpHeartNormal.y) > 0.96) {
+      tmpHeartRight.set(1, 0, 0);
+    } else {
+      tmpHeartRight.crossVectors(worldUp, tmpHeartNormal).normalize();
+    }
+    tmpHeartUp.crossVectors(tmpHeartNormal, tmpHeartRight).normalize();
+    tmpHeartMat.makeBasis(tmpHeartRight, tmpHeartUp, tmpHeartNormal);
+    quatOut.setFromRotationMatrix(tmpHeartMat);
+  };
 
   const pickLanguage = (idx: number): PhraseAtlasEntry => {
     const shuffled = (idx * 73 + Math.floor(rand() * 19)) % numLangs;
@@ -428,6 +481,15 @@ export function buildRoseGeometryBuffers(
 
     buf.timing[idx * 2] = gDelay;
     buf.timing[idx * 2 + 1] = bDelay;
+
+    sampleHeartFrame(metaPtr + 1, tmpHeartPos, tmpHeartQuat);
+    buf.heartPos[idx * 3] = tmpHeartPos.x;
+    buf.heartPos[idx * 3 + 1] = tmpHeartPos.y;
+    buf.heartPos[idx * 3 + 2] = tmpHeartPos.z;
+    buf.heartRot[idx * 4] = tmpHeartQuat.x;
+    buf.heartRot[idx * 4 + 1] = tmpHeartQuat.y;
+    buf.heartRot[idx * 4 + 2] = tmpHeartQuat.z;
+    buf.heartRot[idx * 4 + 3] = tmpHeartQuat.w;
 
     metadata[metaPtr++] = {
       languageIndex: entry.index,
