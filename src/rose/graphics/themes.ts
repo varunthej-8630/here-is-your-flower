@@ -102,3 +102,48 @@ export const THEMES: Record<ThemeId, RoseTheme> = {
 };
 
 export const THEME_ORDER: ThemeId[] = ['crimson', 'blush', 'sapphire', 'champagne'];
+
+const INTRO_STOPS: Array<{ time: number; id: ThemeId }> = [
+  { time: 0.0, id: 'crimson' },
+  { time: 7.5, id: 'crimson' },
+  { time: 11.0, id: 'blush' },
+  { time: 15.0, id: 'sapphire' },
+  { time: 19.0, id: 'champagne' },
+  { time: 22.5, id: 'crimson' },
+  { time: 41.0, id: 'crimson' },
+];
+
+const _bgA = new THREE.Color();
+const _bgB = new THREE.Color();
+
+export function sampleIntroTheme(t: number, out: RoseTheme): RoseTheme {
+  let seg = 0;
+  for (let i = 0; i < INTRO_STOPS.length - 1; i++) {
+    if (t >= INTRO_STOPS[i].time) seg = i;
+  }
+  const s0 = INTRO_STOPS[seg];
+  const s1 = INTRO_STOPS[Math.min(INTRO_STOPS.length - 1, seg + 1)];
+  const a = THEMES[s0.id];
+  const b = THEMES[s1.id];
+  const raw = s1.time > s0.time ? Math.min(1, Math.max(0, (t - s0.time) / (s1.time - s0.time))) : 0;
+  const k = raw * raw * (3 - 2 * raw);
+
+  out.id = k < 0.5 ? a.id : b.id;
+  out.label = k < 0.5 ? a.label : b.label;
+  out.core.copy(a.core).lerp(b.core, k);
+  out.mid.copy(a.mid).lerp(b.mid, k);
+  out.tip.copy(a.tip).lerp(b.tip, k);
+  out.bud.copy(a.bud).lerp(b.bud, k);
+  out.foliage.copy(a.foliage).lerp(b.foliage, k);
+  out.glow.copy(a.glow).lerp(b.glow, k);
+  out.emberPrimary.copy(a.emberPrimary).lerp(b.emberPrimary, k);
+  out.emberSecondary.copy(a.emberSecondary).lerp(b.emberSecondary, k);
+  out.starTint.copy(a.starTint).lerp(b.starTint, k);
+  out.bloomStrength = a.bloomStrength + (b.bloomStrength - a.bloomStrength) * k;
+
+  _bgA.set(a.bgHex);
+  _bgB.set(b.bgHex);
+  _bgA.lerp(_bgB, k);
+  out.bgHex = '#' + _bgA.getHexString();
+  return out;
+}

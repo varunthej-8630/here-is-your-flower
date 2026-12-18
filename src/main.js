@@ -15,18 +15,25 @@ import { createLanguageTextAtlas } from "./rose/graphics/textAtlas";
 import { buildRoseGeometryBuffers, PART_PETAL } from "./rose/graphics/roseGeometry";
 import { createRoseMaterial, applyThemeToMaterial } from "./rose/graphics/roseShaders";
 import { createAtmosphere } from "./rose/graphics/atmosphere";
-import { THEMES, THEME_ORDER } from "./rose/graphics/themes";
+import { THEMES, THEME_ORDER, sampleIntroTheme } from "./rose/graphics/themes";
 import { createSoundscape } from "./rose/audio/soundscape";
 import { evaluateTimeline, sampleCameraCurve } from "./rose/graphics/timeline";
 import { updateUI, buildLog } from "./ui.js";
 
 // ---------------------------------------------------------------- timeline
+// 0 → 20s    awakening, roots, bloom, macro and orbit (with smooth live palette transitions)
+// 20 → 29.5  "read": camera zooms onto real phrases on the petals
+// 29.5 → 35.8 "heart": rose morphs into the beating 3D Heart of 117 Languages + burst
+// 35.8 → 41.0 "eternal": morphs back to full rose portrait, quote reveal
+// then (live page only) explore mode
 const SPOT_LANGS = ["Tamil", "Hindi", "Korean", "Arabic", "French"];
-const SPOT_START = 20.2;
+const SPOT_START = 20.0;
 const SPOT_DUR = 1.9;
-const SPOT_END = SPOT_START + SPOT_LANGS.length * SPOT_DUR;
+const SPOT_END = SPOT_START + SPOT_LANGS.length * SPOT_DUR; // 29.5
+const HEART_START = 29.5;
+const HEART_END = 35.8;
 const ROSE_END = 20.0;
-const DURATION = 35.0;
+const DURATION = 41.0;
 
 const QS = new URLSearchParams(location.search);
 const RENDER_MODE = QS.has("render");
@@ -35,7 +42,8 @@ if (RENDER_MODE) document.body.classList.add("render");
 if (FULL) document.body.classList.add("full");
 
 const initialThemeParam = QS.get("theme");
-let currentThemeId = initialThemeParam && THEMES[initialThemeParam] ? initialThemeParam : "crimson";
+let themeLocked = Boolean(initialThemeParam && THEMES[initialThemeParam]);
+let currentThemeId = themeLocked ? initialThemeParam : "crimson";
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -211,22 +219,40 @@ async function init() {
   petalMesh.renderOrder = 1;
   roseGroup.add(baseMesh, petalMesh);
 
-  // ---- live theme switcher
+  // ---- live theme switcher & dynamic intro theme sampler
   const themeBar = document.getElementById("themeBar");
-  function setTheme(id) {
+  const introThemeScratch = {
+    ...THEMES.crimson,
+    core: THEMES.crimson.core.clone(),
+    mid: THEMES.crimson.mid.clone(),
+    tip: THEMES.crimson.tip.clone(),
+    bud: THEMES.crimson.bud.clone(),
+    foliage: THEMES.crimson.foliage.clone(),
+    glow: THEMES.crimson.glow.clone(),
+    emberPrimary: THEMES.crimson.emberPrimary.clone(),
+    emberSecondary: THEMES.crimson.emberSecondary.clone(),
+    starTint: THEMES.crimson.starTint.clone(),
+  };
+
+  function applyThemeObject(t) {
+    scene.background.set(t.bgHex);
+    renderer.setClearColor(t.bgHex, 1);
+    bloomPass.strength = t.bloomStrength;
+    applyThemeToMaterial(material, t);
+    atmosphere.setTheme(t);
+  }
+
+  function setTheme(id, lock = true) {
     const t = THEMES[id];
     if (!t) return;
+    if (lock) themeLocked = true;
     currentThemeId = id;
     const root = document.documentElement.style;
     root.setProperty("--bg", t.bgHex);
     root.setProperty("--accent", t.accentHex);
     root.setProperty("--accent-soft", t.accentSoftHex);
     root.setProperty("--mint", t.mintHex);
-    scene.background.set(t.bgHex);
-    renderer.setClearColor(t.bgHex, 1);
-    bloomPass.strength = t.bloomStrength;
-    applyThemeToMaterial(material, t);
-    atmosphere.setTheme(t);
+    applyThemeObject(t);
     if (themeBar) {
       for (const btn of themeBar.querySelectorAll(".theme-dot")) {
         btn.classList.toggle("active", btn.dataset.theme === id);
@@ -242,25 +268,26 @@ async function init() {
     themeBar.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-theme]");
       if (btn) {
-        setTheme(btn.dataset.theme);
+        setTheme(btn.dataset.theme, true);
         soundscape.playChime(THEME_ORDER.indexOf(btn.dataset.theme));
       }
     });
   }
-  setTheme(currentThemeId);
+  setTheme(currentThemeId, themeLocked);
 
   const spots = SPOT_LANGS.map((name, i) => {
     const s = makeSpot(data.metadata, roseGroup, LANGUAGES.findIndex((l) => l.name === name), 0.9 + i * 1.25, theme0.accentHex);
     s.start = SPOT_START + i * SPOT_DUR;
     return s;
   });
-  buildLog(spots.map((s) => s.lang), SPOT_START, SPOT_DUR, SPOT_END + 0.3);
+  buildLog(spots.map((s) => s.lang), SPOT_START, SPOT_DUR, HEART_END + 0.3, HEART_START);
 
   const desiredPos = new THREE.Vector3(), desiredTarget = new THREE.Vector3();
   const lookAt = new THREE.Vector3();
   const wp = new THREE.Vector3(), wn = new THREE.Vector3();
   let lastT = null;
   let burstStrength = 0;
+  let introHeartBurstDone = false;
 
   function triggerSparkleBurst(worldPoint, chimeStep) {
     const origin = worldPoint ? worldPoint.clone() : new THREE.Vector3(0, 0.35, 0);
@@ -273,8 +300,20 @@ async function init() {
   }
 
   const setFov = (fov) => { if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } };
-  const fovAt = (t) => 30 + 12 * smooth(6.0, 9.0, t) - 8 * smooth(SPOT_END, SPOT_END + 2.5, t) + (FULL ? 4 : 0);
+  const fovAt = (t) => {
+    const baseFov = 30 + 12 * smooth(6.0, 9.0, t) - 8 * smooth(HEART_END, HEART_END + 2.2, t) + (FULL ? 4 : 0);
+    if (!FULL || camera.aspect >= 0.95) return baseFov;
+    // Keep horizontal FOV generous on narrow portrait phones so petals & 3D heart never clip
+    const minHFov = THREE.MathUtils.degToRad(46);
+    const neededVFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(minHFov / 2) / Math.max(0.42, camera.aspect)));
+    return Math.min(64, Math.max(baseFov, neededVFov));
+  };
   const roseRotAt = (t) => (t >= 16.5 ? (t - 16.5) * 0.068 : Math.sin(t * 0.25) * 0.03);
+
+  function introHeartAt(t) {
+    if (t < HEART_START || t > HEART_END) return 0;
+    return smooth(HEART_START, HEART_START + 1.6, t) * (1 - smooth(HEART_END - 1.5, HEART_END, t));
+  }
 
   function setUniforms(t, snap, bloomOverride = null, heartProgress = 0) {
     const u = material.uniforms;
@@ -289,7 +328,34 @@ async function init() {
   // ---- scripted reel (also used frame by frame for MP4/stills export)
   function renderAt(t) {
     const snap = evaluateTimeline(Math.min(t, ROSE_END));
-    setUniforms(t, snap, null, 0);
+    const introHeart = introHeartAt(t);
+
+    if (!themeLocked && t < DURATION) {
+      const blended = sampleIntroTheme(t, introThemeScratch);
+      applyThemeObject(blended);
+      if (themeBar) {
+        for (const btn of themeBar.querySelectorAll(".theme-dot")) {
+          btn.classList.toggle("active", btn.dataset.theme === blended.id);
+        }
+      }
+    }
+
+    setUniforms(t, snap, null, introHeart);
+
+    // Deterministic burst ripple during Heart Morph peak (works identically in live intro and render.mjs)
+    if (t >= HEART_START + 1.1 && t <= HEART_START + 2.4) {
+      const age = (t - (HEART_START + 1.1)) / 1.3;
+      material.uniforms.uBurstOrigin.value.set(0, 0.25, 0);
+      material.uniforms.uBurst.value = Math.max(0, 1 - age);
+      if (!introHeartBurstDone && !RENDER_MODE) {
+        introHeartBurstDone = true;
+        atmosphere.triggerBurst(new THREE.Vector3(0, 0.3, 0));
+        soundscape.playChime(4);
+      }
+    } else if (burstStrength <= 0.001) {
+      material.uniforms.uBurst.value = 0;
+    }
+
     atmosphere.update(t, 1 / 30);
     roseGroup.rotation.y = roseRotAt(t);
     roseGroup.updateMatrixWorld(true);
@@ -308,9 +374,13 @@ async function init() {
       desiredPos.copy(wp).addScaledVector(wn, dist).add(new THREE.Vector3(0, 0.04, 0));
       desiredTarget.copy(wp);
       follow = 3.6;
+    } else if (t < HEART_END) {
+      desiredPos.set(0, 0.45, 8.2).applyQuaternion(roseGroup.quaternion);
+      desiredTarget.set(0, 0.2, 0);
+      follow = 2.6;
     } else {
       sampleCameraCurve(25, desiredPos, desiredTarget);
-      follow = 1.7;
+      follow = 2.0;
     }
 
     for (const s of spots) {
@@ -335,7 +405,7 @@ async function init() {
     camera.lookAt(lookAt);
 
     composer.render();
-    updateUI(t, snap, DURATION, { spot: spotInfo, quote: smooth(SPOT_END + 1.0, SPOT_END + 2.4, t) });
+    updateUI(t, snap, DURATION, { spot: spotInfo, quote: smooth(HEART_END + 0.4, HEART_END + 2.0, t) });
   }
 
   window.renderAt = renderAt;
@@ -430,6 +500,7 @@ async function init() {
   function enterExplore() {
     if (mode === "explore") return;
     mode = "explore";
+    setTheme(currentThemeId, false);
     const p0 = camera.position.clone(), l0 = lookAt.clone();
     renderAt(DURATION);
     for (const s of spots) s.mesh.visible = false;
@@ -455,6 +526,7 @@ async function init() {
     heartTarget = 0;
     heartProgress = 0;
     manualBloom = null;
+    introHeartBurstDone = false;
     ui.heart.classList.remove("active");
     ui.bloomRange.value = "100";
     ui.bloomVal.textContent = "100%";

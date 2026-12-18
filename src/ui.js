@@ -6,7 +6,7 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 
 // ---------- Glass studio language ribbon script
 let RIBBON = [];
-export function buildLog(spots, spotStart, spotDur, finalAt) {
+export function buildLog(spots, spotStart, spotDur, finalAt, heartAt = 29.5) {
   const L = [
     [0.05, `<div class="ribbon-row accent"><span class="lang">✦ Noto Typography</span><span class="phrase">20+ global scripts ready</span></div>`],
     [0.3, `<div class="ribbon-row accent"><span class="lang">✦ 4096² Atlas</span><span class="phrase">117 phrases packed</span></div>`],
@@ -23,6 +23,7 @@ export function buildLog(spots, spotStart, spotDur, finalAt) {
 
   L.push([3.0, `<div class="ribbon-row done"><span class="lang">✦ Roots & Leaves</span><span class="phrase">1,236 stem · 1,100 leaf · 650 sepal phrases</span></div>`]);
   L.push([5.5, `<div class="ribbon-row accent"><span class="lang">✦ Unfurling</span><span class="phrase">19,200 Fibonacci spiral petal words</span></div>`]);
+  L.push([11.0, `<div class="ribbon-row accent"><span class="lang">✦ Live Palette</span><span class="phrase">Blush & Sapphire iridescence</span></div>`]);
 
   spots.forEach((s, i) => {
     L.push([
@@ -31,6 +32,7 @@ export function buildLog(spots, spotStart, spotDur, finalAt) {
     ]);
   });
 
+  L.push([heartAt, `<div class="ribbon-row accent"><span class="lang">♥ Heart Morph</span><span class="phrase">22,186 phrases forming a beating 3D heart</span></div>`]);
   L.push([finalAt, `<div class="ribbon-row done"><span class="lang">✓ Eternal Rose</span><span class="phrase">22,186 phrases · 117 languages · 1 rose</span></div>`]);
   RIBBON = L.sort((a, b) => a[0] - b[0]);
 }
@@ -40,7 +42,8 @@ const ACT_LABELS = [
   [3.0, "Act II · Roots & Leaves"],
   [5.5, "Act III · The Unfurling"],
   [20.0, "Act IV · Spoken Across Worlds"],
-  [30.0, "Act V · Eternal Bloom"],
+  [29.5, "Act V · Heart of 117 Languages"],
+  [35.8, "Act VI · Eternal Bloom"],
 ];
 
 const VISIBLE_ROWS = 8;

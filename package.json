@@ -9,7 +9,7 @@
     "dev": "vite --port 5173",
     "build": "vite build",
     "render": "node render.mjs",
-    "stills": "node render.mjs --stills 2,4.5,8.5,20.8,34"
+    "stills": "node render.mjs --stills 2,4.5,8.5,14.5,20.8,32,39"
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.0.0",

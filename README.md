@@ -71,26 +71,26 @@ Built as a complete **Romantic Glass Studio** redesign on top of the mathematica
 
 ## 🌟 Interactive Studio Highlights
 
-| Explore Studio & Bloom Slider | Rose ↔ 3D Heart Morph | Personalize & Share Modal |
-| :---: | :---: | :---: |
-| <img src="docs/feature-explore.png" alt="Explore mode with bloom scrubber, falling petals, and dedication pill" width="280" /> | <img src="docs/feature-heart.png" alt="22,186 phrases morphed into a glowing 3D heart" width="280" /> | <img src="docs/feature-personalize.png" alt="Personalize modal to create custom shareable links" width="280" /> |
-| Full-screen starlight studio with custom dedication pill, falling petals, and real-time bloom scrubber. | All 22,186 phrases arranged across a volumetric beating 3D heart (`♥ heart`). | Create custom `?to=`, `?from=`, `?msg=`, `?theme=`, and `?lang=` links with one click. |
+| Explore Studio & Bloom Slider | Rose ↔ 3D Heart Morph | Mobile Responsive (`390×844`) | Personalize Modal |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/feature-explore.png" alt="Explore mode with bloom scrubber, falling petals, and dedication pill" width="220" /> | <img src="docs/feature-heart.png" alt="22,186 phrases morphed into a glowing 3D heart" width="220" /> | <img src="docs/feature-mobile.png" alt="Responsive mobile portrait view with full rose framing" width="160" /> | <img src="docs/feature-personalize.png" alt="Personalize modal to create custom shareable links" width="220" /> |
+| Full-screen starlight studio with dedication pill & bloom scrubber. | All 22,186 phrases arranged across a volumetric beating 3D heart. | Portrait-aware FOV & responsive flex HUD with zero overlap. | Create custom `?to=`, `?from=`, `?msg=`, `?theme=`, & `?lang=` links. |
 
 ---
 
-## 📸 Visual Journey: All 5 Acts in Screenshots
+## 📸 Visual Journey: All 6 Acts of the Intro Video (41s)
 
-Every frame below is rendered live in WebGL from **22,186 instanced text quads** (`52` petals, `5` sepals, `1` stem, and `2` serrated leaves):
+Every frame below is rendered live in WebGL from **22,186 instanced text quads** (`52` petals, `5` sepals, `1` stem, and `2` serrated leaves)—and exported identically via `npm run render` / `npm run stills`:
 
-| I. `awakening` (0s – 3s) | II. `roots` (3s – 5.5s) | III. `bloom` (5.5s – 20s) |
+| I. `awakening` (0s – 3s) | II. `roots` (3s – 5.5s) | III. `bloom` & Live Palette (5.5s – 20s) |
 | :---: | :---: | :---: |
-| <img src="docs/phase-bud.png" alt="Awakening phase — 22,186 phrases gathering from space" width="260" /> | <img src="docs/phase-stem.png" alt="Roots phase — emerald stem and veined leaves growing" width="260" /> | <img src="docs/phase-bloom.png" alt="Bloom phase — 52 Fibonacci petals unfurling" width="260" /> |
-| Thousands of phrases swirl through floating embers and pack into a glowing rosebud. | The emerald stem, calyx, 5 sepals, and 2 serrated leaves grow word by word. | All 52 petals unfurl outer-to-inner along a Fibonacci spiral, followed by a macro pass. |
+| <img src="docs/phase-bud.png" alt="Awakening phase — 22,186 phrases gathering from space" width="250" /> | <img src="docs/phase-stem.png" alt="Roots phase — emerald stem and veined leaves growing" width="250" /> | <img src="docs/phase-sapphire.png" alt="Bloom phase — Sapphire iridescence macro glide" width="250" /> |
+| Thousands of phrases swirl through floating embers and pack into a glowing rosebud. | The emerald stem, calyx, 5 sepals, and 2 serrated leaves grow word by word. | 52 Fibonacci petals unfurl outer-to-inner while the palette glides through Blush & Sapphire iridescence. |
 
-| IV. `read` (20.2s – 29.7s) | V. `eternal` (29.7s – 35s) |
-| :---: | :---: |
-| <img src="docs/phase-read.png" alt="Read phase — Tamil close-up on petals" width="320" /> | <img src="docs/phase-love.png" alt="Eternal phase — full Crimson and Gold rose with quote" width="320" /> |
-| The camera dives onto real words on the petals (**Tamil, Hindi, Korean, Arabic, French**) with the **Now Reading** glass card. | Pulls back to the full rose portrait under the starfield as the quote fades in, then unlocks **Explore Mode**. |
+| IV. `read` (20s – 29.5s) | V. `heart` (29.5s – 35.8s) | VI. `eternal` (35.8s – 41s) |
+| :---: | :---: | :---: |
+| <img src="docs/phase-read.png" alt="Read phase — Tamil close-up on petals" width="250" /> | <img src="docs/phase-heart.png" alt="Heart phase — 22,186 phrases morphed into a beating 3D heart" width="250" /> | <img src="docs/phase-love.png" alt="Eternal phase — full Crimson and Gold rose with quote" width="250" /> |
+| Camera dives onto real petal phrases (**Tamil, Hindi, Korean, Arabic, French**) with pronunciation. | The rose morphs into a beating **3D Heart of 117 Languages** with a golden sparkle burst. | Morphs back to the Crimson & Gold hero rose as the quote fades in, then unlocks **Explore Mode**. |
 
 ---
 

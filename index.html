@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Eternal Rose — Love in 117 Languages</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23070306'/%3E%3Ctext x='32' y='43' font-size='34' text-anchor='middle'%3E%F0%9F%8C%B9%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,89 +15,91 @@
       <canvas id="gl"></canvas>
       <div class="aurora" aria-hidden="true"></div>
 
-      <!-- Top-left brand + dedication + intro phase pills -->
-      <header class="hud-top-left">
-        <div class="brand-row">
-          <div class="brand-pill">
-            <span class="brand-glyph">✿</span>
-            <div class="brand-text">
-              <strong>Eternal Rose</strong>
-              <small>117 Languages · 22,186 Phrases</small>
+      <!-- Responsive Top HUD Grid -->
+      <header class="hud-top">
+        <div class="hud-top-left">
+          <div class="brand-row">
+            <div class="brand-pill">
+              <span class="brand-glyph">✿</span>
+              <div class="brand-text">
+                <strong>Eternal Rose</strong>
+                <small>117 Languages · 22,186 Phrases</small>
+              </div>
             </div>
+            <div class="dedication-pill" id="dedication" hidden></div>
           </div>
-          <div class="dedication-pill" id="dedication" hidden></div>
+
+          <div class="chips" id="chips">
+            <span data-from="0">awakening</span>
+            <span data-from="3.0">roots</span>
+            <span data-from="5.5">bloom</span>
+            <span data-from="20.0">read</span>
+            <span data-from="29.5">heart</span>
+            <span data-from="35.8">eternal</span>
+          </div>
         </div>
 
-        <div class="chips" id="chips">
-          <span data-from="0">awakening</span>
-          <span data-from="3.0">roots</span>
-          <span data-from="5.5">bloom</span>
-          <span data-from="20.0">read</span>
-          <span data-from="30.0">eternal</span>
+        <div class="hud-top-right" id="hudRight">
+          <div class="theme-bar" id="themeBar" role="group" aria-label="Rose color themes"></div>
+          <div class="controls" id="controls">
+            <button id="personalize" title="Create a personalized love link">💌 personalize</button>
+            <button id="heart" title="Morph between Rose and 3D Heart">♥ heart</button>
+            <button id="burst" title="Sparkle burst on the rose">✦ sparkle</button>
+            <button id="sound" title="Toggle romantic ambient music & chimes">🔇 sound</button>
+            <button id="save" title="Save keepsake PNG postcard">📸 save</button>
+            <button id="skip">skip intro ⏭</button>
+            <button id="overview">overview</button>
+            <button id="orbit" class="active" title="Toggle gentle auto-rotation">⟳ orbit</button>
+            <button id="replay">↺ replay</button>
+            <button id="fs" title="Fullscreen (F)">⤢</button>
+          </div>
+        </div>
+
+        <!-- Explore mode search stays in flow below top bars on all screen sizes -->
+        <div class="explore" id="explore">
+          <div class="search-row">
+            <div class="search">
+              <span class="ico">⌕</span>
+              <input id="q" placeholder="search a language… tamil, 사랑해, french" autocomplete="off" spellcheck="false" />
+            </div>
+            <button id="surprise" class="surprise-btn" title="Fly to a random language">🎲 surprise</button>
+          </div>
+          <div class="results" id="results"></div>
+          <div class="hint">drag to orbit · scroll to zoom · tap rose for sparkles · esc = overview</div>
         </div>
       </header>
 
-      <!-- Top-right theme switcher + studio controls -->
-      <div class="hud-top-right" id="hudRight">
-        <div class="theme-bar" id="themeBar" role="group" aria-label="Rose color themes"></div>
-        <div class="controls" id="controls">
-          <button id="personalize" title="Create a personalized love link">💌 personalize</button>
-          <button id="heart" title="Morph between Rose and 3D Heart">♥ heart</button>
-          <button id="burst" title="Sparkle burst on the rose">✦ sparkle</button>
-          <button id="sound" title="Toggle romantic ambient music & chimes">🔇 sound</button>
-          <button id="save" title="Save keepsake PNG postcard">📸 save</button>
-          <button id="skip">skip intro ⏭</button>
-          <button id="overview">overview</button>
-          <button id="orbit" class="active" title="Toggle gentle auto-rotation">⟳ orbit</button>
-          <button id="replay">↺ replay</button>
-          <button id="fs" title="Fullscreen (F)">⤢</button>
-        </div>
-      </div>
-
-      <!-- Explore mode language search + surprise -->
-      <div class="explore" id="explore">
-        <div class="search-row">
-          <div class="search">
-            <span class="ico">⌕</span>
-            <input id="q" placeholder="search a language… tamil, 사랑해, french" autocomplete="off" spellcheck="false" />
-          </div>
-          <button id="surprise" class="surprise-btn" title="Fly to a random language">🎲 surprise</button>
-        </div>
-        <div class="results" id="results"></div>
-        <div class="hint">drag to orbit · scroll to zoom · click rose for sparkle burst · esc = overview</div>
-      </div>
-
-      <!-- Explore mode bottom bloom scrubber -->
-      <div class="explore-dock" id="exploreDock">
-        <label for="bloomRange">bloom</label>
-        <input id="bloomRange" type="range" min="0" max="100" value="100" aria-label="Petal bloom openness" />
-        <span id="bloomVal">100%</span>
-      </div>
-
-      <!-- Bottom-left live woven counters -->
-      <div class="stats">
-        <div class="stat big"><span id="sent">0</span><small>phrases woven</small></div>
-        <div class="stat"><span id="langs">0</span><small>languages</small></div>
-      </div>
-
-      <!-- Bottom-right "Now Reading" glass card -->
-      <div class="spot" id="spot">
-        <div class="spot-k">now reading</div>
-        <div class="spot-lang" id="spotLang"></div>
-        <div class="spot-native" id="spotNative"></div>
-        <div class="spot-pron" id="spotPron"></div>
-        <div class="spot-mean">= “i love you”</div>
-      </div>
-
-      <!-- Poetic reveal quote (supports personalized message) -->
+      <!-- Poetic reveal quote -->
       <div class="quote" id="quote">Love has no language,<br />yet every language knows how to express it.</div>
+
+      <!-- Responsive Bottom HUD -->
+      <div class="hud-bottom">
+        <div class="stats">
+          <div class="stat big"><span id="sent">0</span><small>phrases woven</small></div>
+          <div class="stat"><span id="langs">0</span><small>languages</small></div>
+        </div>
+
+        <div class="explore-dock" id="exploreDock">
+          <label for="bloomRange">bloom</label>
+          <input id="bloomRange" type="range" min="0" max="100" value="100" aria-label="Petal bloom openness" />
+          <span id="bloomVal">100%</span>
+        </div>
+
+        <div class="spot" id="spot">
+          <div class="spot-k">now reading</div>
+          <div class="spot-lang" id="spotLang"></div>
+          <div class="spot-native" id="spotNative"></div>
+          <div class="spot-pron" id="spotPron"></div>
+          <div class="spot-mean">= “i love you”</div>
+        </div>
+      </div>
 
       <!-- Slim timeline progress -->
       <div class="track"><div class="fill" id="progress"></div></div>
       <div class="timer" id="timer">00:00</div>
     </section>
 
-    <!-- Reel / Render mode bottom studio glass card (hidden in full-screen) -->
+    <!-- Reel / Render mode bottom glass studio card (hidden in full-screen) -->
     <div class="caption">22,186 ways to say <em>“i love you”</em><br /><span>eternal rose · 117 languages · starlight edition</span></div>
 
     <section class="studio-card">
